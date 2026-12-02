@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SW FEM 설비 일상점검 (모바일 기입)</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --ng: #b91c1c;
+      --ng-bg: #fee2e2;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header.top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .header-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .header-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .meta-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .meta-strip input, .meta-strip select {
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 12px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sheet-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .sheet-pills::-webkit-scrollbar { display: none; }
+    .pill-btn {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .mode-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #e2e8f0;
+      border: 1px solid var(--line);
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+    .stage-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .empty-stage {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #334155;
+      color: #fff;
+      border: 2px solid #fff;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      cursor: pointer;
+      z-index: 5;
+    }
+    .pin.current {
+      width: 34px;
+      height: 34px;
+      font-size: 14px;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.3), 0 3px 8px rgba(0,0,0,0.4);
+      z-index: 10;
+    }
+    .pin.ok { background: var(--ok); }
+    .pin.ng { background: var(--ng); }
+    .pin.current.ok { background: var(--ok); }
+    .pin.current.ng { background: var(--ng); }
+
+    .step-card {
+      border: 2px solid var(--primary);
+      background: #fcfdff;
+    }
+    .step-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .item-name {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 8px 0 4px 0;
+      line-height: 1.35;
+    }
+    .item-std {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .judge-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .judge-btn {
+      padding: 15px 10px;
+      border-radius: 12px;
+      border: 2px solid var(--line);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      background: #fff;
+    }
+    .judge-btn.ok.selected {
+      background: var(--ok-bg);
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+    .judge-btn.ng.selected {
+      background: var(--ng-bg);
+      border-color: var(--ng);
+      color: var(--ng);
+    }
+    .ng-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+    }
+    .ng-box label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ng);
+      margin-bottom: 6px;
+    }
+    .ng-box input[type="text"] {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #fca5a5;
+      background: #fff;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .photo-preview {
+      margin-top: 8px;
+      max-width: 180px;
+      max-height: 140px;
+      border-radius: 8px;
+      border: 1px solid #fca5a5;
+      display: block;
+    }
+    .nav-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn {
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-success {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+    .btn-danger-soft {
+      background: var(--ng-bg);
+      border-color: #fecaca;
+      color: var(--ng);
+    }
+    .list-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+    .list-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .seq-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 0 6px;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .tag.ok { background: var(--ok-bg); color: var(--ok); }
+    .tag.ng { background: var(--ng-bg); color: var(--ng); }
+    .tag.none { background: #f1f5f9; color: var(--muted); }
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .upload-box {
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .upload-box input {
+      width: 100%;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .form-row input {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      width: 100%;
+    }
+    .history-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      padding: 10px 12px;
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+    }
+    .bottom-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .progress-txt {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .small-note {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-row">
+      <div>
+        <div class="header-title">SW FEM 설비 일상점검</div>
+        <div class="header-sub" id="statusSummary">시트 선택 · 순서 핀 지정 · 모바일 체크</div>
+      </div>
+      <button class="btn" style="padding:6px 10px;font-size:11px;" onclick="resetCurrentChecks()">점검초기화</button>
+    </div>
+    <div class="meta-strip">
+      <input type="date" id="inspectDate" />
+      <select id="shiftSelect">
+        <option value="주간">주간</option>
+        <option value="야간">야간</option>
+      </select>
+      <input type="text" id="inspectorName" placeholder="점검자 입력" />
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="card-title">
+        <span>공정/시트 선택</span>
+        <span style="font-size:11px;color:var(--muted);" id="itemCountBadge">0개 항목</span>
+      </div>
+      <div class="sheet-pills" id="sheetPills"></div>
+
+      <div class="mode-switch">
+        <button class="mode-btn active" id="modeOrderBtn" onclick="setMode('order')">1. 순서 핀 지정</button>
+        <button class="mode-btn" id="modeStepBtn" onclick="setMode('step')">2. 순서 기입</button>
+        <button class="mode-btn" id="modeListBtn" onclick="setMode('list')">3. 목록/이력</button>
+      </div>
+    </section>
+
+    <section class="card" id="imageCard">
+      <div class="card-title">
+        <span id="imageCardTitle">설비 이미지 및 점검 순서</span>
+        <span style="font-size:11px;color:var(--primary);font-weight:700;" id="pinGuideText"></span>
+      </div>
+      <div class="stage-wrap" id="imageStage" onclick="handleStageClick(event)">
+        <div class="empty-stage" id="emptyStage">
+          설비 이미지를 업로드하면 이미지 위에<br/>점검 순서(1, 2, 3...) 핀을 찍고 순서대로 체크할 수 있습니다.
+        </div>
+      </div>
+      <div class="small-note" id="pinHint">
+        [순서 핀 지정] 모드에서 항목을 고른 뒤 이미지 위치를 탭하면 해당 순서로 핀이 배치됩니다.
+      </div>
+    </section>
+
+    <div id="panelOrder">
+      <section class="card">
+        <div class="card-title">
+          <span>점검 순서 목록 (탭하여 순서 선택)</span>
+          <button class="btn" style="padding:5px 9px;font-size:11px;" onclick="addCustomItem()">+ 항목 추가</button>
+        </div>
+        <div id="orderListContainer"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">엑셀 시트 & 설비 이미지 업로드</div>
+        <div class="upload-grid">
+          <div class="upload-box">
+            <strong>엑셀/CSV 불러오기</strong>
+            <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" />
+          </div>
+          <div class="upload-box">
+            <strong>설비 이미지 업로드</strong>
+            <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
+          </div>
+        </div>
+        <div class="form-row">
+          <input type="text" id="newItemName" placeholder="새 점검항목명" />
+          <input type="text" id="newItemStd" placeholder="점검 기준(선택)" />
+          <button class="btn btn-primary" onclick="addCustomItem()">추가</button>
+        </div>
+        <div class="small-note">
+          * .xlsx/.csv 파일은 1열(항목명), 2열(점검기준) 기준으로 불러옵니다. .xls 파일은 시트 선택 및 항목 추가/수정을 함께 활용하세요.
+        </div>
+      </section>
+    </div>
+
+    <div id="panelStep" style="display:none;">
+      <section class="card step-card" id="stepCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="step-badge" id="stepBadge">순서 1 / 1</span>
+          <span style="font-size:12px;color:var(--muted);" id="stepCoordText">위치 미지정</span>
+        </div>
+        <div class="item-name" id="stepItemName">항목을 선택하세요</div>
+        <div class="item-std" id="stepItemStd">점검 기준 없음</div>
+
+        <div class="judge-grid">
+          <button class="judge-btn ok" id="btnOk" onclick="judgeCurrent('OK')">양호 (OK)</button>
+          <button class="judge-btn ng" id="btnNg" onclick="judgeCurrent('NG')">이상 (NG)</button>
+        </div>
+
+        <div class="ng-box" id="ngDetailBox" style="display:none;">
+          <label>이상(NG) 조치 메모 및 사진</label>
+          <input type="text" id="ngMemoInput" placeholder="이상 현상 또는 조치 내용 입력" oninput="updateCurrentNgMemo(this.value)" />
+          <input type="file" id="ngPhotoInput" accept="image/*" capture="environment" onchange="handleNgPhoto(event)" />
+          <img id="ngPhotoPreview" class="photo-preview" style="display:none;" alt="이상 사진" />
+        </div>
+
+        <div class="nav-row">
+          <button class="btn" onclick="prevStep()">◀ 이전 순서</button>
+          <button class="btn btn-primary" onclick="nextStep()">다음 순서 ▶</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="panelList" style="display:none;">
+      <section class="card">
+        <div class="card-title">
+          <span>현재 시트 전체 체크리스트</span>
+          <button class="btn btn-success" style="padding:6px 10px;font-size:11px;" onclick="saveInspectionRecord()">점검 완료 저장</button>
+        </div>
+        <div id="allItemsContainer"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>저장된 점검 이력</span>
+          <button class="btn" style="padding:6px 10px;font-size:11px;" onclick="exportCsv()">CSV 다운로드</button>
+        </div>
+        <div id="historyContainer"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="bottom-bar">
+    <div class="bottom-inner">
+      <div class="progress-txt" id="bottomProgress">진행: 0 / 0 완료</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" style="padding:9px 12px;" onclick="setMode('step')">순서 기입</button>
+        <button class="btn btn-success" style="padding:9px 12px;" onclick="saveInspectionRecord()">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHEETS = ['쿨링서브', 'SCC', 'FEM 조립기', '조정기', '상차', '출하검사'];
+    const STORAGE_KEY = 'sw_fem_mobile_check_v1';
+
+    const DEFAULT_ITEMS = {
+      '쿨링서브': [
+        { id: 'cs-1', name: '냉각수 수위 및 누수 여부', std: '적정 레벨 유지, 호스/커플링 누수 없을 것' },
+        { id: 'cs-2', name: '펌프 구동음 및 진동 상태', std: '이상 소음·과도 진동 없을 것' },
+        { id: 'cs-3', name: '배관 밸브 개폐 및 게이지 압력', std: '정상 운전 압력 범위 내 유지' }
+      ],
+      'SCC': [
+        { id: 'scc-1', name: '클램프/지그 체결 상태', std: '유격 및 마모 없을 것' },
+        { id: 'scc-2', name: '센서 위치 및 동작 반응', std: '감지 LED 정상 점등 및 신호 확인' },
+        { id: 'scc-3', name: '작업 구역 정리정돈 및 이물 제거', std: '이물·볼트·오일 잔류 없을 것' }
+      ],
+      'FEM 조립기': [
+        { id: 'fem-1', name: '에어 공급 압력 및 FRL 상태', std: '기준 에어압 유지, 드레인 이상 없을 것' },
+        { id: 'fem-2', name: '너트러너/토크툴 체결 상태', std: '설정 토크 및 정상 체결 신호 확인' },
+        { id: 'fem-3', name: '안전광선(라이트커튼) 및 비상정지', std: '차단 시 즉시 정지 및 인터락 정상' }
+      ],
+      '조정기': [
+        { id: 'adj-1', name: '조정 게이지/위치 확인', std: '기준 세팅치 일치 및 고정 상태 양호' },
+        { id: 'adj-2', name: '구동부 이송 및 스토퍼 상태', std: '걸림 없이 부드럽게 작동할 것' }
+      ],
+      '상차': [
+        { id: 'ld-1', name: '파렛트/랙 적재 상태 및 고정', std: '적재 기준 준수 및 낙하 위험 없을 것' },
+        { id: 'ld-2', name: '지차/운반 동선 및 경고등 작동', std: '시야 확보 및 경고등/경보음 정상' }
+      ],
+      '출하검사': [
+        { id: 'qc-1', name: '외관 스크래치·변형·오염 확인', std: '출하 기준 외관 이상 없을 것' },
+        { id: 'qc-2', name: '라벨/품번/사양 일치 여부', std: '차종·사양·라벨 표기 일치 확인' }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            currentSheet: SHEETS.includes(parsed.currentSheet) ? parsed.currentSheet : SHEETS[0],
+            mode: ['order', 'step', 'list'].includes(parsed.mode) ? parsed.mode : 'order',
+            selectedIndex: parsed.selectedIndex || 0,
+            inspector: parsed.inspector || '',
+            shift: parsed.shift || '주간',
+            sheetsData: parsed.sheetsData || buildInitialSheetsData(),
+            history: Array.isArray(parsed.history) ? parsed.history : []
+          };
+        }
+      } catch (e) {}
+      return {
+        currentSheet: SHEETS[0],
+        mode: 'order',
+        selectedIndex: 0,
+        inspector: '',
+        shift: '주간',
+        sheetsData: buildInitialSheetsData(),
+        history: []
+      };
+    }
+
+    function buildInitialSheetsData() {
+      const obj = {};
+      SHEETS.forEach((s) => {
+        obj[s] = {
+          image: null,
+          items: (DEFAULT_ITEMS[s] || []).map((it, idx) => ({
+            ...it,
+            order: idx + 1,
+            x: null,
+            y: null,
+            status: null, // 'OK' | 'NG' | null
+            ngMemo: '',
+            ngPhoto: null
+          }))
+        };
+      });
+      return obj;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        alert('저장 공간(사진 용량 등)이 가득 찼을 수 있습니다. 사진을 줄이거나 이력을 정리해 주세요.');
+      }
+    }
+
+    function getSheetObj() {
+      return state.sheetsData[state.currentSheet];
+    }
+
+    function getOrderedItems() {
+      const items = [...getSheetObj().items];
+      items.sort((a, b) => (a.order || 999) - (b.order || 999));
+      items.forEach((it, i) => { it.order = i + 1; });
+      return items;
+    }
+
+    function init() {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('inspectDate').value = today;
+      document.getElementById('shiftSelect').value = state.shift;
+      document.getElementById('inspectorName').value = state.inspector;
+
+      document.getElementById('shiftSelect').addEventListener('change', (e) => {
+        state.shift = e.target.value;
+        saveState();
+      });
+      document.getElementById('inspectorName').addEventListener('input', (e) => {
+        state.inspector = e.target.value;
+        saveState();
+      });
+
+      renderAll();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      saveState();
+      renderAll();
+    }
+
+    function selectSheet(sheetName) {
+      state.currentSheet = sheetName;
+      state.selectedIndex = 0;
+      saveState();
+      renderAll();
+    }
+
+    function selectItemIndex(idx) {
+      const items = getOrderedItems();
+      if (!items.length) return;
+      state.selectedIndex = Math.max(0, Math.min(idx, items.length - 1));
+      saveState();
+      renderAll();
+    }
+
+    function handleStageClick(event) {
+      if (state.mode !== 'order') return;
+      const sheetObj = getSheetObj();
+      if (!sheetObj.image) return;
+      const items = getOrderedItems();
+      if (!items.length) return;
+
+      const stage = document.getElementById('imageStage');
+      const img = stage.querySelector('img');
+      if (!img) return;
+
+      const rect = img.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      ) {
+        return;
+      }
+
+      const xPct = ((event.clientX - rect.left) / rect.width) * 100;
+      const yPct = ((event.clientY - rect.top) / rect.height) * 100;
+
+      const target = items[state.selectedIndex];
+      target.x = Number(xPct.toFixed(1));
+      target.y = Number(yPct.toFixed(1));
+
+      if (state.selectedIndex < items.length - 1) {
+        state.selectedIndex += 1;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function moveOrder(index, delta) {
+      const items = getOrderedItems();
+      const targetIdx = index + delta;
+      if (targetIdx < 0 || targetIdx >= items.length) return;
+      const temp = items[index];
+      items[index] = items[targetIdx];
+      items[targetIdx] = temp;
+      items.forEach((it, idx) => { it.order = idx + 1; });
+      getSheetObj().items = items;
+      state.selectedIndex = targetIdx;
+      saveState();
+      renderAll();
+    }
+
+    function deleteItem(index) {
+      const items = getOrderedItems();
+      items.splice(index, 1);
+      items.forEach((it, idx) => { it.order = idx + 1; });
+      getSheetObj().items = items;
+      state.selectedIndex = Math.max(0, Math.min(state.selectedIndex, items.length - 1));
+      saveState();
+      renderAll();
+    }
+
+    function addCustomItem() {
+      const nameInput = document.getElementById('newItemName');
+      const stdInput = document.getElementById('newItemStd');
+      const name = (nameInput.value || '').trim();
+      const std = (stdInput.value || '').trim() || '현장 기준 확인';
+      if (!name) {
+        alert('점검항목명을 입력해 주세요.');
+        return;
+      }
+      const items = getOrderedItems();
+      items.push({
+        id: 'custom-' + Date.now(),
+        name,
+        std,
+        order: items.length + 1,
+        x: null,
+        y: null,
+        status: null,
+        ngMemo: '',
+        ngPhoto: null
+      });
+      getSheetObj().items = items;
+      state.selectedIndex = items.length - 1;
+      nameInput.value = '';
+      stdInput.value = '';
+      saveState();
+      renderAll();
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 1000;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          getSheetObj().image = canvas.toDataURL('image/jpeg', 0.82);
+          saveState();
+          renderAll();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const firstSheet = wb.SheetNames[0];
+          const ws = wb.Sheets[firstSheet];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          const parsedItems = [];
+          rows.forEach((r) => {
+            const title = r && r[0] != null ? String(r[0]).trim() : '';
+            const std = r && r[1] != null ? String(r[1]).trim() : '기준 확인';
+            if (title && title !== '점검항목' && title !== '항목') {
+              parsedItems.push({
+                id: 'xls-' + Date.now() + '-' + parsedItems.length,
+                name: title,
+                std,
+                order: parsedItems.length + 1,
+                x: null,
+                y: null,
+                status: null,
+                ngMemo: '',
+                ngPhoto: null
+              });
+            }
+          });
+          if (!parsedItems.length) {
+            alert('불러올 항목을 찾지 못했습니다. 1열에 항목명, 2열에 점검기준이 있는지 확인해 주세요.');
+            return;
+          }
+          getSheetObj().items = parsedItems;
+          state.selectedIndex = 0;
+          saveState();
+          renderAll();
+          alert(`${parsedItems.length}개 점검항목을 불러왔습니다.`);
+        } catch (err) {
+          alert('.xlsx 또는 .csv 파일을 선택해 주세요. (.xls 바이너리 파일은 항목 추가를 직접 이용해 주세요.)');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function judgeCurrent(status) {
+      const items = getOrderedItems();
+      if (!items.length) return;
+      const cur = items[state.selectedIndex];
+      cur.status = status;
+      if (status === 'OK') {
+        cur.ngMemo = '';
+        cur.ngPhoto = null;
+      }
+      getSheetObj().items = items;
+      saveState();
+      renderAll();
+      if (status === 'OK' && state.selectedIndex < items.length - 1) {
+        setTimeout(() => {
+          state.selectedIndex += 1;
+          saveState();
+          renderAll();
+        }, 160);
+      }
+    }
+
+    function judgeByIndex(idx, status) {
+      const items = getOrderedItems();
+      if (!items[idx]) return;
+      items[idx].status = status;
+      getSheetObj().items = items;
+      saveState();
+      renderAll();
+    }
+
+    function updateCurrentNgMemo(val) {
+      const items = getOrderedItems();
+      if (!items[state.selectedIndex]) return;
+      items[state.selectedIndex].ngMemo = val;
+      getSheetObj().items = items;
+      saveState();
+    }
+
+    function handleNgPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const items = getOrderedItems();
+          items[state.selectedIndex].ngPhoto = canvas.toDataURL('image/jpeg', 0.75);
+          getSheetObj().items = items;
+          saveState();
+          renderAll();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function prevStep() {
+      const items = getOrderedItems();
+      if (!items.length) return;
+      state.selectedIndex = (state.selectedIndex - 1 + items.length) % items.length;
+      saveState();
+      renderAll();
+    }
+
+    function nextStep() {
+      const items = getOrderedItems();
+      if (!items.length) return;
+      state.selectedIndex = (state.selectedIndex + 1) % items.length;
+      saveState();
+      renderAll();
+    }
+
+    function resetCurrentChecks() {
+      if (!confirm(`${state.currentSheet} 시트의 체크 결과를 초기화할까요?`)) return;
+      const items = getOrderedItems().map((it) => ({
+        ...it,
+        status: null,
+        ngMemo: '',
+        ngPhoto: null
+      }));
+      getSheetObj().items = items;
+      state.selectedIndex = 0;
+      saveState();
+      renderAll();
+    }
+
+    function saveInspectionRecord() {
+      const items = getOrderedItems();
+      const doneCount = items.filter((i) => i.status === 'OK' || i.status === 'NG').length;
+      if (!doneCount) {
+        alert('저장할 체크 항목이 없습니다.');
+        return;
+      }
+      const ngList = items.filter((i) => i.status === 'NG');
+      const record = {
+        id: Date.now(),
+        date: document.getElementById('inspectDate').value || new Date().toISOString().slice(0, 10),
+        shift: state.shift,
+        inspector: state.inspector || '미입력',
+        sheet: state.currentSheet,
+        total: items.length,
+        done: doneCount,
+        ngCount: ngList.length,
+        details: items.map((i) => ({
+          order: i.order,
+          name: i.name,
+          status: i.status || '미체크',
+          ngMemo: i.ngMemo || ''
+        }))
+      };
+      state.history.unshift(record);
+      saveState();
+      renderAll();
+      alert(`${state.currentSheet} 점검 이력이 저장되었습니다. (총 ${doneCount}/${items.length} 체크, NG ${ngList.length}건)`);
+    }
+
+    function exportCsv() {
+      if (!state.history.length) {
+        alert('내보낼 점검 이력이 없습니다.');
+        return;
+      }
+      const rows = [['일자', '교대', '점검자', '시트', '순서', '점검항목', '판정', '이상메모']];
+      state.history.forEach((h) => {
+        h.details.forEach((d) => {
+          rows.push([h.date, h.shift, h.inspector, h.sheet, d.order, d.name, d.status, d.ngMemo]);
+        });
+      });
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('
+');
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SW_FEM_일상점검이력_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      const sheetObj = getSheetObj();
+      const items = getOrderedItems();
+      if (state.selectedIndex >= items.length) {
+        state.selectedIndex = Math.max(0, items.length - 1);
+      }
+
+      document.getElementById('itemCountBadge').textContent = `${items.length}개 항목`;
+
+      // Pills
+      const pillsEl = document.getElementById('sheetPills');
+      pillsEl.innerHTML = '';
+      SHEETS.forEach((s) => {
+        const btn = document.createElement('button');
+        btn.className = 'pill-btn' + (s === state.currentSheet ? ' active' : '');
+        btn.textContent = s;
+        btn.onclick = () => selectSheet(s);
+        pillsEl.appendChild(btn);
+      });
+
+      // Mode buttons
+      document.getElementById('modeOrderBtn').classList.toggle('active', state.mode === 'order');
+      document.getElementById('modeStepBtn').classList.toggle('active', state.mode === 'step');
+      document.getElementById('modeListBtn').classList.toggle('active', state.mode === 'list');
+
+      document.getElementById('panelOrder').style.display = state.mode === 'order' ? 'block' : 'none';
+      document.getElementById('panelStep').style.display = state.mode === 'step' ? 'block' : 'none';
+      document.getElementById('panelList').style.display = state.mode === 'list' ? 'block' : 'none';
+
+      const guideEl = document.getElementById('pinGuideText');
+      if (state.mode === 'order') {
+        const cur = items[state.selectedIndex];
+        guideEl.textContent = cur ? `현재 핀 지정 대상: ${cur.order}번 (${cur.name})` : '';
+      } else {
+        const cur = items[state.selectedIndex];
+        guideEl.textContent = cur ? `현재 점검 순서: ${cur.order}번` : '';
+      }
+
+      // Image & Pins
+      const stage = document.getElementById('imageStage');
+      stage.querySelectorAll('img, .pin').forEach((el) => el.remove());
+      const emptyEl = document.getElementById('emptyStage');
+
+      if (sheetObj.image) {
+        emptyEl.style.display = 'none';
+        const img = document.createElement('img');
+        img.src = sheetObj.image;
+        img.alt = `${state.currentSheet} 설비 이미지`;
+        stage.appendChild(img);
+
+        items.forEach((it, idx) => {
+          if (typeof it.x === 'number' && typeof it.y === 'number') {
+            const pin = document.createElement('div');
+            pin.className = 'pin';
+            if (idx === state.selectedIndex) pin.classList.add('current');
+            if (it.status === 'OK') pin.classList.add('ok');
+            if (it.status === 'NG') pin.classList.add('ng');
+            pin.style.left = `${it.x}%`;
+            pin.style.top = `${it.y}%`;
+            pin.textContent = it.order;
+            pin.onclick = (ev) => {
+              ev.stopPropagation();
+              selectItemIndex(idx);
+            };
+            stage.appendChild(pin);
+          }
+        });
+      } else {
+        emptyEl.style.display = 'block';
+      }
+
+      // Order list
+      const orderContainer = document.getElementById('orderListContainer');
+      orderContainer.innerHTML = '';
+      items.forEach((it, idx) => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        if (idx === state.selectedIndex) {
+          div.style.borderColor = '#1d4ed8';
+          div.style.background = '#eff6ff';
+        }
+        const posLabel = typeof it.x === 'number' ? `핀(${it.x}%, ${it.y}%)` : '핀 미지정';
+        div.innerHTML = `
+          <div class="list-item-top">
+            <div style="cursor:pointer;flex:1;" onclick="selectItemIndex(${idx})">
+              <span class="seq-num">${it.order}</span>
+              <strong style="margin-left:6px;font-size:13px;">${escapeHtml(it.name)}</strong>
+              <div style="font-size:11px;color:#64748b;margin-top:3px;">${escapeHtml(it.std)} · ${posLabel}</div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn" style="padding:4px 7px;font-size:11px;" onclick="moveOrder(${idx}, -1)">▲</button>
+              <button class="btn" style="padding:4px 7px;font-size:11px;" onclick="moveOrder(${idx}, 1)">▼</button>
+              <button class="btn btn-danger-soft" style="padding:4px 7px;font-size:11px;" onclick="deleteItem(${idx})">삭제</button>
+            </div>
+          </div>
+        `;
+        orderContainer.appendChild(div);
+      });
+
+      // Step card
+      const cur = items[state.selectedIndex];
+      if (cur) {
+        document.getElementById('stepBadge').textContent = `순서 ${cur.order} / ${items.length}`;
+        document.getElementById('stepCoordText').textContent =
+          typeof cur.x === 'number' ? `좌표 ${cur.x}%, ${cur.y}%` : '핀 위치 미지정';
+        document.getElementById('stepItemName').textContent = cur.name;
+        document.getElementById('stepItemStd').textContent = `기준: ${cur.std}`;
+        document.getElementById('btnOk').classList.toggle('selected', cur.status === 'OK');
+        document.getElementById('btnNg').classList.toggle('selected', cur.status === 'NG');
+
+        const ngBox = document.getElementById('ngDetailBox');
+        ngBox.style.display = cur.status === 'NG' ? 'block' : 'none';
+        document.getElementById('ngMemoInput').value = cur.ngMemo || '';
+        const preview = document.getElementById('ngPhotoPreview');
+        if (cur.ngPhoto) {
+          preview.src = cur.ngPhoto;
+          preview.style.display = 'block';
+        } else {
+          preview.style.display = 'none';
+        }
+      }
+
+      // All items list
+      const allContainer = document.getElementById('allItemsContainer');
+      allContainer.innerHTML = '';
+      items.forEach((it, idx) => {
+        const tagClass = it.status === 'OK' ? 'ok' : it.status === 'NG' ? 'ng' : 'none';
+        const tagText = it.status === 'OK' ? '양호(OK)' : it.status === 'NG' ? '이상(NG)' : '미체크';
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        row.innerHTML = `
+          <div class="list-item-top">
+            <div>
+              <span class="seq-num">${it.order}</span>
+              <strong style="margin-left:6px;font-size:13px;">${escapeHtml(it.name)}</strong>
+              <span class="tag ${tagClass}" style="margin-left:6px;">${tagText}</span>
+              <div style="font-size:11px;color:#64748b;margin-top:3px;">${escapeHtml(it.std)}</div>
+              ${it.ngMemo ? `<div style="font-size:11px;color:#b91c1c;margin-top:3px;">메모: ${escapeHtml(it.ngMemo)}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn" style="padding:6px 8px;font-size:11px;" onclick="judgeByIndex(${idx}, 'OK')">OK</button>
+              <button class="btn btn-danger-soft" style="padding:6px 8px;font-size:11px;" onclick="judgeByIndex(${idx}, 'NG')">NG</button>
+            </div>
+          </div>
+        `;
+        allContainer.appendChild(row);
+      });
+
+      // History
+      const histContainer = document.getElementById('historyContainer');
+      if (!state.history.length) {
+        histContainer.innerHTML = '<div class="small-note">저장된 점검 이력이 없습니다.</div>';
+      } else {
+        histContainer.innerHTML = state.history.map((h) => `
+          <div class="history-card">
+            <strong>[${escapeHtml(h.date)} · ${escapeHtml(h.shift)}] ${escapeHtml(h.sheet)}</strong>
+            <span style="float:right;color:${h.ngCount > 0 ? '#b91c1c' : '#15803d'};font-weight:700;">
+              체크 ${h.done}/${h.total} · NG ${h.ngCount}건
+            </span>
+            <div style="color:#64748b;margin-top:3px;">점검자: ${escapeHtml(h.inspector)}</div>
+          </div>
+        `).join('');
+      }
+
+      const doneCnt = items.filter((i) => i.status === 'OK' || i.status === 'NG').length;
+      const ngCnt = items.filter((i) => i.status === 'NG').length;
+      document.getElementById('bottomProgress').textContent =
+        `${state.currentSheet} · 진행 ${doneCnt}/${items.length} (NG ${ngCnt})`;
+      document.getElementById('statusSummary').textContent =
+        `${state.currentSheet} · 순서 핀 ${items.filter((i) => typeof i.x === 'number').length}/${items.length}개 지정`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
