@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>엑셀 시트 모바일 체크 변환기</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --ng: #b91c1c;
+      --ng-bg: #fee2e2;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+    .h-title { font-size: 16px; font-weight: 800; }
+    .h-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .meta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .meta-row input, .meta-row select {
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 12px;
+    }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .upload-zone {
+      border: 1.5px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 14px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .upload-zone input[type="file"] {
+      width: 100%;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .sheet-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-top: 10px;
+    }
+    .tab-btn {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .row-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+    .row-main {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .row-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .check-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-check {
+      padding: 11px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--line);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-check.ok.active {
+      background: var(--ok-bg);
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+    .btn-check.ng.active {
+      background: var(--ng-bg);
+      border-color: var(--ng);
+      color: var(--ng);
+    }
+    .memo-input {
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #fca5a5;
+      background: #fef2f2;
+      font-size: 12px;
+    }
+    .btn {
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-success {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      padding: 10px 12px;
+      z-index: 20;
+    }
+    .bottom-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .small-note { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="h-title">엑셀 시트 모바일 체크</div>
+    <div class="h-sub" id="summaryText">엑셀(.xlsx/.csv) 파일을 업로드하면 시트 항목대로 모바일 체크합니다.</div>
+    <div class="meta-row">
+      <input type="date" id="checkDate" />
+      <input type="text" id="checkerName" placeholder="점검자 이름" />
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="card-title">
+        <span>1. 엑셀 시트 업로드</span>
+        <span id="rowCountBadge" style="font-size:12px;color:var(--muted);">0행</span>
+      </div>
+      <div class="upload-zone">
+        <div style="font-size:13px;font-weight:700;">점검표 엑셀 파일(.xlsx, .csv) 선택</div>
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="onFileChange(event)" />
+      </div>
+      <div class="sheet-tabs" id="sheetTabs"></div>
+      <div class="small-note">
+        * 업로드한 시트의 행을 모바일 카드로 변환해 동일하게 OK/NG 체크할 수 있습니다. (바이너리 .xls는 .xlsx 또는 .csv로 저장 후 업로드 권장)
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>2. 모바일 체크리스트</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn" onclick="resetChecks()">초기화</button>
+          <button class="btn btn-success" onclick="downloadCheckedCsv()">결과 CSV</button>
+        </div>
+      </div>
+      <div id="checklistArea">
+        <div class="small-note">엑셀 파일을 업로드하면 항목 목록이 여기에 표시됩니다.</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <div class="bottom-inner">
+      <div id="progressLabel" style="font-size:12px;font-weight:800;">체크: 0 / 0 (NG 0)</div>
+      <button class="btn btn-success" onclick="downloadCheckedCsv()">체크 결과 다운로드</button>
+    </div>
+  </div>
+
+  <script>
+    let workbook = null;
+    let currentSheetName = '';
+    // Map of sheetName -> array of { id, title, detail, status: null|'OK'|'NG', memo: '' }
+    let sheetsRows = {};
+
+    document.getElementById('checkDate').value = new Date().toISOString().slice(0, 10);
+
+    function onFileChange(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          workbook = XLSX.read(data, { type: 'array' });
+          sheetsRows = {};
+
+          workbook.SheetNames.forEach((name) => {
+            const ws = workbook.Sheets[name];
+            const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            const items = [];
+            rawRows.forEach((r, idx) => {
+              const cells = r.map((c) => String(c ?? '').trim()).filter((c) => c !== '');
+              if (!cells.length) return;
+              // First non-empty cell as item title, remaining cells joined as 기준/비고
+              const title = String(r[0] ?? '').trim() || cells[0];
+              const rest = r.slice(1).map((c) => String(c ?? '').trim()).filter((c) => c !== '').join(' | ');
+              items.push({
+                id: `${name}-${idx}`,
+                rowNum: idx + 1,
+                title,
+                detail: rest,
+                status: null,
+                memo: ''
+              });
+            });
+            sheetsRows[name] = items;
+          });
+
+          currentSheetName = workbook.SheetNames[0] || '';
+          renderTabs();
+          renderChecklist();
+        } catch (err) {
+          alert('엑셀 파일을 읽지 못했습니다. .xlsx 또는 .csv 형식으로 저장한 뒤 다시 올려주세요.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById('sheetTabs');
+      tabsEl.innerHTML = '';
+      if (!workbook) return;
+      workbook.SheetNames.forEach((name) => {
+        const btn = document.createElement('button');
+        btn.className = 'tab-btn' + (name === currentSheetName ? ' active' : '');
+        btn.textContent = `${name} (${(sheetsRows[name] || []).length})`;
+        btn.onclick = () => {
+          currentSheetName = name;
+          renderTabs();
+          renderChecklist();
+        };
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function setRowStatus(idx, status) {
+      const list = sheetsRows[currentSheetName] || [];
+      if (!list[idx]) return;
+      list[idx].status = list[idx].status === status ? null : status;
+      if (list[idx].status === 'OK') list[idx].memo = '';
+      renderChecklist();
+    }
+
+    function setRowMemo(idx, val) {
+      const list = sheetsRows[currentSheetName] || [];
+      if (!list[idx]) return;
+      list[idx].memo = val;
+      updateSummary();
+    }
+
+    function resetChecks() {
+      const list = sheetsRows[currentSheetName] || [];
+      list.forEach((it) => { it.status = null; it.memo = ''; });
+      renderChecklist();
+    }
+
+    function renderChecklist() {
+      const list = sheetsRows[currentSheetName] || [];
+      const area = document.getElementById('checklistArea');
+      document.getElementById('rowCountBadge').textContent = `${list.length}행`;
+
+      if (!list.length) {
+        area.innerHTML = '<div class="small-note">표시할 행이 없습니다.</div>';
+        updateSummary();
+        return;
+      }
+
+      area.innerHTML = list.map((it, idx) => `
+        <div class="row-card">
+          <div class="row-main">[${it.rowNum}행] ${escapeHtml(it.title)}</div>
+          ${it.detail ? `<div class="row-sub">${escapeHtml(it.detail)}</div>` : ''}
+          <div class="check-actions">
+            <button class="btn-check ok ${it.status === 'OK' ? 'active' : ''}" onclick="setRowStatus(${idx}, 'OK')">양호 (OK)</button>
+            <button class="btn-check ng ${it.status === 'NG' ? 'active' : ''}" onclick="setRowStatus(${idx}, 'NG')">이상 (NG)</button>
+          </div>
+          ${it.status === 'NG'
+            ? `<input class="memo-input" type="text" placeholder="이상 내용 / 조치 메모 입력" value="${escapeAttr(it.memo)}" oninput="setRowMemo(${idx}, this.value)" />`
+            : ''}
+        </div>
+      `).join('');
+
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const list = sheetsRows[currentSheetName] || [];
+      const ok = list.filter((i) => i.status === 'OK').length;
+      const ng = list.filter((i) => i.status === 'NG').length;
+      const done = ok + ng;
+      document.getElementById('progressLabel').textContent = `체크: ${done} / ${list.length} (NG ${ng})`;
+      document.getElementById('summaryText').textContent = currentSheetName
+        ? `시트: ${currentSheetName} · 완료 ${done}/${list.length} · OK ${ok} · NG ${ng}`
+        : '엑셀(.xlsx/.csv) 파일을 업로드하면 시트 항목대로 모바일 체크합니다.';
+    }
+
+    function downloadCheckedCsv() {
+      const list = sheetsRows[currentSheetName] || [];
+      if (!list.length) {
+        alert('내보낼 체크 항목이 없습니다.');
+        return;
+      }
+      const dateVal = document.getElementById('checkDate').value || '';
+      const checkerVal = document.getElementById('checkerName').value || '';
+      const header = ['일자', '점검자', '시트명', '원본행', '점검항목', '상세기준', '체크결과', '이상메모'];
+      const rows = [header];
+      list.forEach((it) => {
+        rows.push([
+          dateVal,
+          checkerVal,
+          currentSheetName,
+          it.rowNum,
+          it.title,
+          it.detail,
+          it.status || '미체크',
+          it.memo || ''
+        ]);
+      });
+      const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('
+');
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `모바일점검_${currentSheetName || '시트'}_${dateVal || '결과'}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+  </script>
+</body>
+</html>
