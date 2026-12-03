@@ -3,22 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>엑셀 시트 모바일 체크 변환기</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <title>스마트 안돈 - 실시간 현황판 (4공장·설정·라인 가동 애니메이션)</title>
   <style>
     :root {
       --bg: #f1f5f9;
+      --header-bg: #0f172a;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --line: #e2e8f0;
       --primary: #1d4ed8;
-      --primary-soft: #eff6ff;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --ng: #b91c1c;
-      --ng-bg: #fee2e2;
-      --radius: 14px;
+      --red: #ef4444;
+      --red-dark: #dc2626;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --radius: 16px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -26,389 +25,887 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 84px;
     }
     header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #0f172a;
+      background: var(--header-bg);
       color: #fff;
-      padding: 12px 14px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
     }
-    .h-title { font-size: 16px; font-weight: 800; }
-    .h-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-    .meta-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 10px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .meta-row input, .meta-row select {
-      width: 100%;
-      padding: 7px 8px;
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #ef4444;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .plant-select {
+      background: #2563eb;
+      color: #fff;
+      border: none;
       border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status-pill {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #4ade80;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .clock-txt {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: #1e293b;
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      background: #dc2626;
+      color: #fff;
+    }
+    .icon-btn {
       border: 1px solid #334155;
       background: #1e293b;
       color: #fff;
-      font-size: 12px;
-    }
-    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-    .card-title {
-      font-size: 14px;
-      font-weight: 700;
-      margin: 0 0 10px 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .upload-zone {
-      border: 1.5px dashed #94a3b8;
-      border-radius: 12px;
-      padding: 14px;
-      background: #f8fafc;
-      text-align: center;
-    }
-    .upload-zone input[type="file"] {
-      width: 100%;
-      margin-top: 8px;
-      font-size: 12px;
-    }
-    .sheet-tabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      margin-top: 10px;
-    }
-    .tab-btn {
-      flex: 0 0 auto;
-      padding: 7px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: #fff;
+      padding: 8px 11px;
+      border-radius: 10px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+    .wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px;
     }
-    .row-card {
+    .plant-banner {
+      background: #fff;
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 11px;
-      margin-bottom: 8px;
-      background: #fff;
-    }
-    .row-main {
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.35;
-    }
-    .row-sub {
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       font-size: 12px;
       color: var(--muted);
-      margin-top: 4px;
-      line-height: 1.4;
     }
-    .check-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .btn-check {
-      padding: 11px 8px;
-      border-radius: 10px;
-      border: 1.5px solid var(--line);
-      background: #fff;
-      font-size: 13px;
+    .plant-badge {
+      background: #2563eb;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 7px;
       font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-check.ok.active {
-      background: var(--ok-bg);
-      border-color: var(--ok);
-      color: var(--ok);
-    }
-    .btn-check.ng.active {
-      background: var(--ng-bg);
-      border-color: var(--ng);
-      color: var(--ng);
-    }
-    .memo-input {
-      width: 100%;
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #fca5a5;
-      background: #fef2f2;
       font-size: 12px;
     }
-    .btn {
-      padding: 8px 11px;
-      border-radius: 9px;
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 820px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .kpi-card.red { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .kpi-card.blue { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; }
+    .kpi-card.white { background: #fff; border: 1px solid var(--line); color: var(--text); }
+    .kpi-title { font-size: 13px; font-weight: 800; }
+    .kpi-sub { font-size: 11px; opacity: 0.85; margin-top: 3px; }
+    .kpi-num { font-size: 32px; font-weight: 900; }
+
+    .filter-bar {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
       border: 1px solid var(--line);
       background: #fff;
       color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
-    .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+    .chip.active-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .chip.active-blue { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 16px;
     }
-    .btn-success {
-      background: var(--ok);
-      border-color: var(--ok);
-      color: #fff;
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
     }
-    .bottom-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: #fff;
-      border-top: 1px solid var(--line);
-      padding: 10px 12px;
-      z-index: 20;
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .bottom-inner {
-      max-width: 720px;
-      margin: 0 auto;
+
+    /* 라인별 가동중 애니메이션 카드 그리드 */
+    .line-status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .line-run-card {
+      position: relative;
+      overflow: hidden;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 13px 15px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .line-run-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+    }
+    .line-run-card.running {
+      border-color: #86efac;
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+    }
+    .line-run-card.alert-waiting {
+      border-color: #fca5a5;
+      background: linear-gradient(180deg, #ffffff 0%, #fef2f2 100%);
+    }
+    .line-run-card.alert-working {
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+    }
+    .line-run-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .line-run-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .running .line-run-badge { background: #dcfce7; color: #15803d; }
+    .alert-waiting .line-run-badge { background: #fee2e2; color: #b91c1c; }
+    .alert-working .line-run-badge { background: #dbeafe; color: #1d4ed8; }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .running .pulse-dot { animation: runPulse 1.5s infinite ease-in-out; }
+    .alert-waiting .pulse-dot { animation: urgentBlink 0.85s infinite alternate; }
+
+    .conveyor-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .running .conveyor-bar {
+      position: absolute;
+      top: 0;
+      left: -45%;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4ade80, #16a34a);
+      animation: flowBar 2.1s linear infinite;
+    }
+    .alert-waiting .conveyor-bar { width: 100%; left: 0; background: #ef4444; }
+    .alert-working .conveyor-bar { width: 100%; left: 0; background: #3b82f6; }
+
+    .line-run-sub {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--muted);
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+    @keyframes runPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.5; }
+    }
+    @keyframes urgentBlink {
+      0% { opacity: 1; }
+      100% { opacity: 0.25; }
+    }
+    @keyframes flowBar {
+      0% { left: -45%; }
+      100% { left: 100%; }
+    }
+
+    .board-box {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-height: 220px;
+    }
+    .empty-ok {
+      text-align: center;
+      padding: 34px 12px;
+    }
+    .empty-ok-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #22c55e;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+    .call-card {
+      border: 1.5px solid #fecaca;
+      background: #fef2f2;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .call-card.working {
+      border-color: #bfdbfe;
+      background: #eff6ff;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-red { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .btn-blue { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .btn-green { background: #16a34a; border-color: #16a34a; color: #fff; }
+
+    .recent-box {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .recent-item {
+      border-bottom: 1px solid #f1f5f9;
+      padding: 10px 0;
+      font-size: 12px;
+    }
+    .recent-item:last-child { border-bottom: none; }
+    .form-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 8px;
     }
-    .small-note { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .form-grid select, .form-grid input {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    /* 설정 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 560px;
+      width: 100%;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+    }
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .modal-field input, .modal-field select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="h-title">엑셀 시트 모바일 체크</div>
-    <div class="h-sub" id="summaryText">엑셀(.xlsx/.csv) 파일을 업로드하면 시트 항목대로 모바일 체크합니다.</div>
-    <div class="meta-row">
-      <input type="date" id="checkDate" />
-      <input type="text" id="checkerName" placeholder="점검자 이름" />
+    <div class="brand">
+      <div class="brand-icon">🔔</div>
+      <div>
+        <div class="brand-title">
+          <span>스마트 안돈</span>
+          <select id="plantSelect" class="plant-select" onchange="changePlant(this.value)">
+            <option value="화성공장">화성공장</option>
+            <option value="울산공장">울산공장</option>
+            <option value="서산공장">서산공장</option>
+            <option value="전주공장">전주공장</option>
+          </select>
+          <span class="status-pill">● 실시간 가동 모니터링</span>
+        </div>
+        <div class="clock-txt" id="clockTxt"></div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-tabs">
+        <button class="nav-btn" id="tabCallBtn" onclick="switchView('call')">🚨 안돈 호출</button>
+        <button class="nav-btn active" id="tabBoardBtn" onclick="switchView('board')">📺 실시간 현황판</button>
+        <button class="nav-btn" id="tabHistBtn" onclick="switchView('history')">📊 이력 / 통계</button>
+      </div>
+      <button class="icon-btn" onclick="openSettings()">⚙️ 설정</button>
     </div>
   </header>
 
-  <main class="container">
-    <section class="card">
-      <div class="card-title">
-        <span>1. 엑셀 시트 업로드</span>
-        <span id="rowCountBadge" style="font-size:12px;color:var(--muted);">0행</span>
+  <div class="wrap">
+    <div class="plant-banner">
+      <div>
+        <span class="plant-badge" id="bannerPlant">화성공장</span>
+        <span style="margin-left:8px;">화성·울산·서산·전주 4개 공장별 라인 가동 애니메이션 및 호출 관리</span>
       </div>
-      <div class="upload-zone">
-        <div style="font-size:13px;font-weight:700;">점검표 엑셀 파일(.xlsx, .csv) 선택</div>
-        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="onFileChange(event)" />
+      <div style="display:flex;gap:6px;">
+        <button class="btn" onclick="openSettings()">공장/라인·Teams 설정</button>
+        <button class="btn" onclick="simulateCall()">+ 테스트 호출 발생</button>
       </div>
-      <div class="sheet-tabs" id="sheetTabs"></div>
-      <div class="small-note">
-        * 업로드한 시트의 행을 모바일 카드로 변환해 동일하게 OK/NG 체크할 수 있습니다. (바이너리 .xls는 .xlsx 또는 .csv로 저장 후 업로드 권장)
-      </div>
-    </section>
+    </div>
 
-    <section class="card">
-      <div class="card-title">
-        <span>2. 모바일 체크리스트</span>
-        <div style="display:flex;gap:6px;">
-          <button class="btn" onclick="resetChecks()">초기화</button>
-          <button class="btn btn-success" onclick="downloadCheckedCsv()">결과 CSV</button>
+    <div id="viewCall" style="display:none;">
+      <div class="form-card">
+        <div class="panel-title">신규 안돈 호출 등록 (<span id="callPlantLabel">화성공장</span>)</div>
+        <div class="form-grid">
+          <select id="callLineSelect"></select>
+          <input type="text" id="callProcInput" placeholder="공정명 (예: 1라인, 멤버로딩)" />
+          <select id="callTypeSelect">
+            <option value="설비 고장">설비 고장</option>
+            <option value="자재 부족">자재 부족</option>
+            <option value="품질 이상">품질 이상</option>
+            <option value="안전 / 긴급">안전 / 긴급</option>
+          </select>
+          <button class="btn btn-red" onclick="createCall()">안돈 호출 발송</button>
         </div>
       </div>
-      <div id="checklistArea">
-        <div class="small-note">엑셀 파일을 업로드하면 항목 목록이 여기에 표시됩니다.</div>
-      </div>
-    </section>
-  </main>
+    </div>
 
-  <div class="bottom-bar">
-    <div class="bottom-inner">
-      <div id="progressLabel" style="font-size:12px;font-weight:800;">체크: 0 / 0 (NG 0)</div>
-      <button class="btn btn-success" onclick="downloadCheckedCsv()">체크 결과 다운로드</button>
+    <div id="viewHistory" style="display:none;">
+      <div class="form-card">
+        <div class="panel-title">
+          <span>조치 완료 이력 (<span id="histPlantLabel">화성공장</span>)</span>
+          <button class="btn" onclick="switchView('board')">현황판으로 돌아가기</button>
+        </div>
+        <div id="historyTableArea"></div>
+      </div>
+    </div>
+
+    <div id="viewBoard">
+      <div class="kpi-grid">
+        <div class="kpi-card red">
+          <div>
+            <div class="kpi-title">대기중 (긴급)</div>
+            <div class="kpi-sub">즉시 접수 필요</div>
+          </div>
+          <div class="kpi-num" id="kpiWaiting">0</div>
+        </div>
+        <div class="kpi-card blue">
+          <div>
+            <div class="kpi-title">조치중</div>
+            <div class="kpi-sub">담당자 대응 진행</div>
+          </div>
+          <div class="kpi-num" id="kpiWorking">0</div>
+        </div>
+        <div class="kpi-card white">
+          <div>
+            <div class="kpi-title">오늘 조치완료</div>
+            <div class="kpi-sub">정상 복구 건수</div>
+          </div>
+          <div class="kpi-num" style="color:#16a34a;" id="kpiDone">3</div>
+        </div>
+        <div class="kpi-card white">
+          <div>
+            <div class="kpi-title">오늘 평균 조치</div>
+            <div class="kpi-sub">발생~완료 소요</div>
+          </div>
+          <div class="kpi-num" style="font-size:26px;" id="kpiAvg">39초</div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group" id="lineChips"></div>
+        <div class="chip-group" id="typeChips"></div>
+      </div>
+
+      <div class="main-grid">
+        <div>
+          <div class="panel-title">
+            <span id="sectionTitle">🔴 화성공장 라인 가동 상태 및 실시간 발생 현황</span>
+            <span style="font-size:11px;color:#64748b;">라인 카드 클릭 시 해당 라인 필터링</span>
+          </div>
+
+          <!-- 라인별 가동중 애니메이션 카드 영역 -->
+          <div id="lineRunningGrid" class="line-status-grid"></div>
+
+          <div class="board-box" id="activeCallsBox"></div>
+        </div>
+
+        <div>
+          <div class="recent-box">
+            <div class="panel-title">
+              <span style="color:#16a34a;">● 최근 조치완료 (<span id="recentCount">3</span>)</span>
+            </div>
+            <div id="recentList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="panel-title">
+        <span>⚙️ 공장 · 라인 · 알림 설정</span>
+        <button class="btn" onclick="closeSettings()">닫기</button>
+      </div>
+      <div class="modal-field">
+        <label>대상 공장 선택</label>
+        <select id="cfgPlantSelect" onchange="loadPlantConfigForm()"></select>
+      </div>
+      <div class="modal-field">
+        <label>선택 공장의 라인 목록 (쉼표로 구분)</label>
+        <input type="text" id="cfgLinesInput" />
+      </div>
+      <div class="modal-field">
+        <label>공장 선택 비밀번호 (초기값: 0000, 공백 시 미사용)</label>
+        <input type="text" id="cfgPasswordInput" placeholder="예: 0000" />
+      </div>
+      <div class="modal-field">
+        <label>Power Automate / Teams Webhook URL (선택)</label>
+        <input type="text" id="cfgWebhookInput" placeholder="https://..." />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" onclick="closeSettings()">취소</button>
+        <button class="btn btn-blue" onclick="savePlantConfig()">설정 저장</button>
+      </div>
     </div>
   </div>
 
   <script>
-    let workbook = null;
-    let currentSheetName = '';
-    // Map of sheetName -> array of { id, title, detail, status: null|'OK'|'NG', memo: '' }
-    let sheetsRows = {};
+    const PLANTS = ['화성공장', '울산공장', '서산공장', '전주공장'];
+    const DEFAULT_PLANT_LINES = {
+      '화성공장': ['FEM 조립라인', 'PEM 라인', 'AAF 라인', '사출라인'],
+      '울산공장': ['울산 FEM 라인', '울산 PEM 라인', '울산 모듈라인'],
+      '서산공장': ['서산 1라인', '서산 2라인'],
+      '전주공장': ['전주 1라인', '전주 2라인']
+    };
+    const CALL_TYPES = ['전체 유형', '설비 고장', '자재 부족', '품질 이상', '안전 / 긴급'];
 
-    document.getElementById('checkDate').value = new Date().toISOString().slice(0, 10);
+    let state = {
+      plant: '화성공장',
+      view: 'board',
+      lineFilter: '전체 라인',
+      typeFilter: '전체 유형',
+      plantConfigs: {
+        '화성공장': { lines: [...DEFAULT_PLANT_LINES['화성공장']], password: '0000', webhook: '' },
+        '울산공장': { lines: [...DEFAULT_PLANT_LINES['울산공장']], password: '0000', webhook: '' },
+        '서산공장': { lines: [...DEFAULT_PLANT_LINES['서산공장']], password: '0000', webhook: '' },
+        '전주공장': { lines: [...DEFAULT_PLANT_LINES['전주공장']], password: '0000', webhook: '' }
+      },
+      activeCalls: [],
+      completedCalls: [
+        { plant: '화성공장', line: '사출라인', proc: '멤버로딩', type: '자재 부족', worker: '장기태', sec: 31, time: '13:29 → 13:29' },
+        { plant: '화성공장', line: 'FEM 조립라인', proc: '1라인', type: '품질 이상', worker: '김대중', sec: 29, time: '08:45 → 08:46' },
+        { plant: '화성공장', line: 'FEM 조립라인', proc: '1라인', type: '설비 고장', worker: '김대중', sec: 56, time: '08:08 → 08:09' }
+      ]
+    };
 
-    function onFileChange(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = new Uint8Array(e.target.result);
-          workbook = XLSX.read(data, { type: 'array' });
-          sheetsRows = {};
+    function getCurrentLines() {
+      const cfg = state.plantConfigs[state.plant];
+      return (cfg && cfg.lines && cfg.lines.length) ? cfg.lines : DEFAULT_PLANT_LINES[state.plant];
+    }
 
-          workbook.SheetNames.forEach((name) => {
-            const ws = workbook.Sheets[name];
-            const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-            const items = [];
-            rawRows.forEach((r, idx) => {
-              const cells = r.map((c) => String(c ?? '').trim()).filter((c) => c !== '');
-              if (!cells.length) return;
-              // First non-empty cell as item title, remaining cells joined as 기준/비고
-              const title = String(r[0] ?? '').trim() || cells[0];
-              const rest = r.slice(1).map((c) => String(c ?? '').trim()).filter((c) => c !== '').join(' | ');
-              items.push({
-                id: `${name}-${idx}`,
-                rowNum: idx + 1,
-                title,
-                detail: rest,
-                status: null,
-                memo: ''
-              });
-            });
-            sheetsRows[name] = items;
-          });
+    function updateClock() {
+      const now = new Date();
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('clockTxt').textContent =
+        `[${state.plant}] ${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} (${days[now.getDay()]}) ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+    setInterval(updateClock, 1000);
 
-          currentSheetName = workbook.SheetNames[0] || '';
-          renderTabs();
-          renderChecklist();
-        } catch (err) {
-          alert('엑셀 파일을 읽지 못했습니다. .xlsx 또는 .csv 형식으로 저장한 뒤 다시 올려주세요.');
+    function switchView(v) {
+      state.view = v;
+      document.getElementById('viewCall').style.display = v === 'call' ? 'block' : 'none';
+      document.getElementById('viewBoard').style.display = v === 'board' ? 'block' : 'none';
+      document.getElementById('viewHistory').style.display = v === 'history' ? 'block' : 'none';
+      document.getElementById('tabCallBtn').classList.toggle('active', v === 'call');
+      document.getElementById('tabBoardBtn').classList.toggle('active', v === 'board');
+      document.getElementById('tabHistBtn').classList.toggle('active', v === 'history');
+      render();
+    }
+
+    function changePlant(p) {
+      const cfg = state.plantConfigs[p];
+      if (cfg && cfg.password) {
+        const inputPw = prompt(`${p} 선택 비밀번호를 입력하세요 (초기값: 0000)`);
+        if (inputPw === null) {
+          document.getElementById('plantSelect').value = state.plant;
+          return;
         }
+        if (inputPw !== cfg.password) {
+          alert('비밀번호가 일치하지 않습니다.');
+          document.getElementById('plantSelect').value = state.plant;
+          return;
+        }
+      }
+      state.plant = p;
+      state.lineFilter = '전체 라인';
+      render();
+    }
+
+    function openSettings() {
+      const sel = document.getElementById('cfgPlantSelect');
+      sel.innerHTML = PLANTS.map((p) => `<option value="${p}">${p}</option>`).join('');
+      sel.value = state.plant;
+      loadPlantConfigForm();
+      document.getElementById('settingsModal').classList.add('open');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.remove('open');
+    }
+
+    function loadPlantConfigForm() {
+      const p = document.getElementById('cfgPlantSelect').value;
+      const cfg = state.plantConfigs[p] || { lines: DEFAULT_PLANT_LINES[p], password: '0000', webhook: '' };
+      document.getElementById('cfgLinesInput').value = (cfg.lines || []).join(', ');
+      document.getElementById('cfgPasswordInput').value = cfg.password || '';
+      document.getElementById('cfgWebhookInput').value = cfg.webhook || '';
+    }
+
+    function savePlantConfig() {
+      const p = document.getElementById('cfgPlantSelect').value;
+      const lines = document.getElementById('cfgLinesInput').value
+        .split(',').map((s) => s.trim()).filter(Boolean);
+      const password = document.getElementById('cfgPasswordInput').value;
+      const webhook = document.getElementById('cfgWebhookInput').value.trim();
+
+      state.plantConfigs[p] = {
+        lines: lines.length ? lines : [...DEFAULT_PLANT_LINES[p]],
+        password,
+        webhook
       };
-      reader.readAsArrayBuffer(file);
+      if (state.plant === p) state.lineFilter = '전체 라인';
+      closeSettings();
+      render();
+      alert(`${p} 설정이 저장되었습니다.`);
     }
 
-    function renderTabs() {
-      const tabsEl = document.getElementById('sheetTabs');
-      tabsEl.innerHTML = '';
-      if (!workbook) return;
-      workbook.SheetNames.forEach((name) => {
-        const btn = document.createElement('button');
-        btn.className = 'tab-btn' + (name === currentSheetName ? ' active' : '');
-        btn.textContent = `${name} (${(sheetsRows[name] || []).length})`;
-        btn.onclick = () => {
-          currentSheetName = name;
-          renderTabs();
-          renderChecklist();
-        };
-        tabsEl.appendChild(btn);
+    function selectLineFilter(line) {
+      state.lineFilter = state.lineFilter === line ? '전체 라인' : line;
+      render();
+    }
+
+    function selectTypeFilter(t) {
+      state.typeFilter = t;
+      render();
+    }
+
+    function createCall() {
+      const line = document.getElementById('callLineSelect').value;
+      const proc = document.getElementById('callProcInput').value.trim() || '메인 공정';
+      const type = document.getElementById('callTypeSelect').value;
+      state.activeCalls.unshift({
+        id: Date.now(),
+        plant: state.plant,
+        line,
+        proc,
+        type,
+        status: '대기중',
+        worker: '',
+        createdAt: Date.now()
       });
+      document.getElementById('callProcInput').value = '';
+      switchView('board');
     }
 
-    function setRowStatus(idx, status) {
-      const list = sheetsRows[currentSheetName] || [];
-      if (!list[idx]) return;
-      list[idx].status = list[idx].status === status ? null : status;
-      if (list[idx].status === 'OK') list[idx].memo = '';
-      renderChecklist();
+    function simulateCall() {
+      const lines = getCurrentLines();
+      const types = ['설비 고장', '자재 부족', '품질 이상'];
+      const rndLine = lines[Math.floor(Math.random() * lines.length)];
+      const rndType = types[Math.floor(Math.random() * types.length)];
+      state.activeCalls.unshift({
+        id: Date.now(),
+        plant: state.plant,
+        line: rndLine,
+        proc: '1공정',
+        type: rndType,
+        status: '대기중',
+        worker: '',
+        createdAt: Date.now()
+      });
+      render();
     }
 
-    function setRowMemo(idx, val) {
-      const list = sheetsRows[currentSheetName] || [];
-      if (!list[idx]) return;
-      list[idx].memo = val;
-      updateSummary();
+    function acceptCall(id) {
+      const c = state.activeCalls.find((x) => x.id === id);
+      if (!c) return;
+      c.status = '조치중';
+      c.worker = '장기태';
+      render();
     }
 
-    function resetChecks() {
-      const list = sheetsRows[currentSheetName] || [];
-      list.forEach((it) => { it.status = null; it.memo = ''; });
-      renderChecklist();
+    function completeCall(id) {
+      const idx = state.activeCalls.findIndex((x) => x.id === id);
+      if (idx < 0) return;
+      const c = state.activeCalls.splice(idx, 1)[0];
+      const sec = Math.max(12, Math.round((Date.now() - c.createdAt) / 1000));
+      state.completedCalls.unshift({
+        plant: state.plant,
+        line: c.line,
+        proc: c.proc,
+        type: c.type,
+        worker: c.worker || '장기태',
+        sec,
+        time: '방금 복구'
+      });
+      render();
     }
 
-    function renderChecklist() {
-      const list = sheetsRows[currentSheetName] || [];
-      const area = document.getElementById('checklistArea');
-      document.getElementById('rowCountBadge').textContent = `${list.length}행`;
+    function renderLineRunningAnimation(lines, plantCalls) {
+      const grid = document.getElementById('lineRunningGrid');
+      grid.innerHTML = lines.map((lineName) => {
+        const matched = plantCalls.filter((c) => c.line === lineName);
+        const hasWaiting = matched.some((c) => c.status === '대기중');
+        const hasWorking = matched.some((c) => c.status === '조치중');
 
-      if (!list.length) {
-        area.innerHTML = '<div class="small-note">표시할 행이 없습니다.</div>';
-        updateSummary();
-        return;
+        let cls = 'running';
+        let badge = '가동중';
+        let sub = '이상 호출 없음 · 정상 가동';
+        if (hasWaiting) {
+          cls = 'alert-waiting';
+          badge = `대기중 (${matched.length})`;
+          sub = `호출 발생: ${matched[0].type}`;
+        } else if (hasWorking) {
+          cls = 'alert-working';
+          badge = `조치중 (${matched.length})`;
+          sub = `대응 진행: ${matched[0].type}`;
+        }
+        const activeBorder = state.lineFilter === lineName ? 'outline: 2px solid #0f172a;' : '';
+        return `
+          <div class="line-run-card ${cls}" style="${activeBorder}" onclick="selectLineFilter('${lineName}')">
+            <div class="line-run-top">
+              <span>${lineName}</span>
+              <span class="line-run-badge"><span class="pulse-dot"></span>${badge}</span>
+            </div>
+            <div class="conveyor-track"><div class="conveyor-bar"></div></div>
+            <div class="line-run-sub">
+              <span>${sub}</span>
+              <span>LIVE</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function render() {
+      updateClock();
+      document.getElementById('plantSelect').value = state.plant;
+      const lines = getCurrentLines();
+      document.getElementById('bannerPlant').textContent = state.plant;
+      document.getElementById('callPlantLabel').textContent = state.plant;
+      document.getElementById('histPlantLabel').textContent = state.plant;
+      document.getElementById('sectionTitle').textContent = `🔴 ${state.plant} 라인 가동 상태 및 실시간 발생 현황`;
+
+      const callLineSelect = document.getElementById('callLineSelect');
+      callLineSelect.innerHTML = lines.map((l) => `<option value="${l}">${l}</option>`).join('');
+
+      const plantCalls = state.activeCalls.filter((c) => c.plant === state.plant);
+      const plantDone = state.completedCalls.filter((c) => !c.plant || c.plant === state.plant);
+      const waitingCnt = plantCalls.filter((c) => c.status === '대기중').length;
+      const workingCnt = plantCalls.filter((c) => c.status === '조치중').length;
+
+      document.getElementById('kpiWaiting').textContent = waitingCnt;
+      document.getElementById('kpiWorking').textContent = workingCnt;
+      document.getElementById('kpiDone').textContent = plantDone.length;
+      const avgSec = plantDone.length
+        ? Math.round(plantDone.reduce((s, x) => s + x.sec, 0) / plantDone.length)
+        : 0;
+      document.getElementById('kpiAvg').textContent = `${avgSec}초`;
+
+      const lineChips = document.getElementById('lineChips');
+      lineChips.innerHTML = ['전체 라인', ...lines].map((l) => `
+        <button class="chip ${state.lineFilter === l ? 'active-dark' : ''}" onclick="selectLineFilter('${l}')">${l}</button>
+      `).join('');
+
+      const typeChips = document.getElementById('typeChips');
+      typeChips.innerHTML = CALL_TYPES.map((t) => `
+        <button class="chip ${state.typeFilter === t ? 'active-blue' : ''}" onclick="selectTypeFilter('${t}')">${t}</button>
+      `).join('');
+
+      renderLineRunningAnimation(lines, plantCalls);
+
+      const filtered = plantCalls.filter((c) => {
+        if (state.lineFilter !== '전체 라인' && c.line !== state.lineFilter) return false;
+        if (state.typeFilter !== '전체 유형' && c.type !== state.typeFilter) return false;
+        return true;
+      });
+
+      const box = document.getElementById('activeCallsBox');
+      if (!filtered.length) {
+        box.innerHTML = `
+          <div class="empty-ok">
+            <div class="empty-ok-icon">✓</div>
+            <div style="font-size:16px;font-weight:800;">${state.plant} 미조치 호출이 없습니다</div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px;">선택된 공장의 모든 라인이 정상 가동 중입니다.</div>
+          </div>
+        `;
+      } else {
+        box.innerHTML = filtered.map((c) => `
+          <div class="call-card ${c.status === '조치중' ? 'working' : ''}">
+            <div>
+              <div style="font-size:14px;font-weight:800;">${c.line} · ${c.proc} (${c.type})</div>
+              <div style="font-size:12px;color:#475569;margin-top:4px;">상태: <strong>${c.status}</strong> ${c.worker ? `· 담당: ${c.worker}` : ''}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              ${c.status === '대기중' ? `<button class="btn btn-blue" onclick="acceptCall(${c.id})">조치 접수</button>` : ''}
+              <button class="btn btn-green" onclick="completeCall(${c.id})">조치 완료</button>
+            </div>
+          </div>
+        `).join('');
       }
 
-      area.innerHTML = list.map((it, idx) => `
-        <div class="row-card">
-          <div class="row-main">[${it.rowNum}행] ${escapeHtml(it.title)}</div>
-          ${it.detail ? `<div class="row-sub">${escapeHtml(it.detail)}</div>` : ''}
-          <div class="check-actions">
-            <button class="btn-check ok ${it.status === 'OK' ? 'active' : ''}" onclick="setRowStatus(${idx}, 'OK')">양호 (OK)</button>
-            <button class="btn-check ng ${it.status === 'NG' ? 'active' : ''}" onclick="setRowStatus(${idx}, 'NG')">이상 (NG)</button>
+      document.getElementById('recentCount').textContent = plantDone.length;
+      document.getElementById('recentList').innerHTML = plantDone.slice(0, 6).map((r) => `
+        <div class="recent-item">
+          <div style="display:flex;justify-content:space-between;font-weight:800;">
+            <span>${r.line} · ${r.proc} (${r.type})</span>
+            <span style="color:#16a34a;">소요 ${r.sec}초</span>
           </div>
-          ${it.status === 'NG'
-            ? `<input class="memo-input" type="text" placeholder="이상 내용 / 조치 메모 입력" value="${escapeAttr(it.memo)}" oninput="setRowMemo(${idx}, this.value)" />`
-            : ''}
+          <div style="color:#64748b;margin-top:3px;">담당: ${r.worker} · ${r.time}</div>
         </div>
       `).join('');
 
-      updateSummary();
+      document.getElementById('historyTableArea').innerHTML = plantDone.length
+        ? plantDone.map((r) => `
+          <div class="recent-item">
+            <strong>${r.line} · ${r.proc}</strong> (${r.type}) — 담당: ${r.worker} / 소요: ${r.sec}초 / ${r.time}
+          </div>
+        `).join('')
+        : '<div style="font-size:12px;color:#64748b;">저장된 완료 이력이 없습니다.</div>';
     }
 
-    function updateSummary() {
-      const list = sheetsRows[currentSheetName] || [];
-      const ok = list.filter((i) => i.status === 'OK').length;
-      const ng = list.filter((i) => i.status === 'NG').length;
-      const done = ok + ng;
-      document.getElementById('progressLabel').textContent = `체크: ${done} / ${list.length} (NG ${ng})`;
-      document.getElementById('summaryText').textContent = currentSheetName
-        ? `시트: ${currentSheetName} · 완료 ${done}/${list.length} · OK ${ok} · NG ${ng}`
-        : '엑셀(.xlsx/.csv) 파일을 업로드하면 시트 항목대로 모바일 체크합니다.';
-    }
-
-    function downloadCheckedCsv() {
-      const list = sheetsRows[currentSheetName] || [];
-      if (!list.length) {
-        alert('내보낼 체크 항목이 없습니다.');
-        return;
-      }
-      const dateVal = document.getElementById('checkDate').value || '';
-      const checkerVal = document.getElementById('checkerName').value || '';
-      const header = ['일자', '점검자', '시트명', '원본행', '점검항목', '상세기준', '체크결과', '이상메모'];
-      const rows = [header];
-      list.forEach((it) => {
-        rows.push([
-          dateVal,
-          checkerVal,
-          currentSheetName,
-          it.rowNum,
-          it.title,
-          it.detail,
-          it.status || '미체크',
-          it.memo || ''
-        ]);
-      });
-      const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('
-');
-      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `모바일점검_${currentSheetName || '시트'}_${dateVal || '결과'}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function escapeHtml(s) {
-      return String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-    function escapeAttr(s) { return escapeHtml(s); }
+    render();
   </script>
 </body>
 </html>
