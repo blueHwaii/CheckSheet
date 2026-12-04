@@ -189,6 +189,12 @@
           </div>
         </div>
 
+        <!-- ★ 과거 이력 수정 모드 안내 배너 -->
+        <div id="editHistoryModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-xl p-3 flex items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-extrabold text-indigo-800">✏️ 과거 점검 이력 수정 모드입니다. 내용을 수정한 뒤 하단 [💾 점검 결과 저장]을 누르세요.</span>
+          <button onclick="closeInspectForm()" class="px-2.5 py-1 rounded-lg bg-indigo-200 hover:bg-indigo-300 text-indigo-900 text-xs font-bold shrink-0">이력으로 돌아가기</button>
+        </div>
+
         <!-- ★ 전 조(이전 점검) 이상 내역 자동 경고 배너 -->
         <div id="prevNgBanner" class="hidden bg-red-50 border-2 border-red-400 rounded-xl p-3.5 shadow-sm space-y-1.5">
           <div class="flex items-center justify-between">
@@ -332,6 +338,9 @@
             </select>
           </div>
           <div class="flex flex-wrap gap-2 ml-auto">
+            <button onclick="openRetroModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-lg shadow-sm">
+              ⏪ 과거 이력 일괄 소급
+            </button>
             <button onclick="exportMonthlyExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-lg shadow-sm">
               📥 월간 엑셀 출력
             </button>
@@ -745,6 +754,124 @@
     </div>
   </div>
 
+
+  <!-- ===================== 모달 9: 과거 이력 일괄 소급 등록 ===================== -->
+  <div id="retroModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">⏪ 과거 점검 이력 일괄 소급 등록</h3>
+        <button onclick="closeModal('retroModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+
+      <!-- 소급 방식 탭 -->
+      <div class="flex border-b border-slate-200">
+        <button onclick="switchRetroTab('range')" id="retroTab-range" class="flex-1 py-2 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-700">
+          📅 기간별 일괄 생성 (웹)
+        </button>
+        <button onclick="switchRetroTab('excel')" id="retroTab-excel" class="flex-1 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          📤 월간 엑셀 일괄 업로드
+        </button>
+      </div>
+
+      <!-- 방식 A: 기간별 일괄 생성 -->
+      <div id="retroPanel-range" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">시작 일자</label>
+            <input type="date" id="retroStartDate" onchange="updateRetroPreviewCount()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">종료 일자</label>
+            <input type="date" id="retroEndDate" onchange="updateRetroPreviewCount()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs font-bold">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="retroShift1" checked onchange="updateRetroPreviewCount()" class="w-4 h-4 accent-indigo-600" /> 1조 포함
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="retroShift2" checked onchange="updateRetroPreviewCount()" class="w-4 h-4 accent-indigo-600" /> 2조 포함
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="retroExcludeWeekend" checked onchange="updateRetroPreviewCount()" class="w-4 h-4 accent-indigo-600" /> 주말(토/일) 제외
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer text-amber-800">
+            <input type="checkbox" id="retroOverwrite" class="w-4 h-4 accent-amber-600" /> 기존 이력 덮어쓰기
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">1조 작업자명 *</label>
+            <input type="text" id="retroWorker1" placeholder="예: 홍길동" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">2조 작업자명</label>
+            <input type="text" id="retroWorker2" placeholder="미입력 시 1조와 동일" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">확인자명 (선택)</label>
+            <input type="text" id="retroConfirmer" placeholder="입력 시 자동 승인" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">수치 기입 항목(에어압력 등) 기본값 처리</label>
+          <select id="retroNumRule" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+            <option value="MID">규격 상·하한 중간값 자동 기입 (예: 0.4~0.7 → 0.55)</option>
+            <option value="RAND">규격 내 정상 범위 랜덤 소수값 기입 (예: 0.48~0.62)</option>
+            <option value="EMPTY">빈칸으로 두고 나중에 개별 수정</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-600">대상 설비 선택</label>
+            <div class="flex gap-2 text-[11px] font-bold">
+              <button type="button" onclick="toggleAllRetroEquips(true)" class="text-blue-600 hover:underline">전체 선택</button>
+              <button type="button" onclick="toggleAllRetroEquips(false)" class="text-slate-500 hover:underline">전체 해제</button>
+            </div>
+          </div>
+          <div id="retroEquipCheckList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2 bg-slate-50 border border-slate-200 rounded-xl"></div>
+        </div>
+
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+          <span id="retroPreviewText" class="text-xs font-extrabold text-indigo-900">생성 예정: 0건</span>
+          <button onclick="executeRetroRangeCreate()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
+            🚀 일괄 소급 등록 실행
+          </button>
+        </div>
+      </div>
+
+      <!-- 방식 B: 월간 엑셀 일괄 업로드 -->
+      <div id="retroPanel-excel" class="hidden space-y-4">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
+          <p class="font-extrabold text-slate-900">💡 엑셀로 과거 이력(1일~31일)을 한 번에 올리는 방법</p>
+          <p>1. 아래 <strong>[📥 소급용 월간 엑셀 양식 받기]</strong>를 눌러 현재 설비들의 월간 시트를 다운로드합니다.</p>
+          <p>2. 엑셀에서 <strong>1일~31일 칸에 점검 결과(O, X, /, 또는 수치)</strong>와 하단 <strong>작업자/확인자</strong>를 채워 저장합니다.</p>
+          <p>3. 저장한 엑셀 파일을 아래에 업로드하면 일자별·조별 이력이 전산에 일괄 반영됩니다.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">대상 년월:</label>
+            <input type="month" id="retroExcelMonth" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+          </div>
+          <button onclick="exportMonthlyExcelForRetro()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+            📥 소급용 월간 엑셀 양식 받기
+          </button>
+        </div>
+        <div class="border-2 border-dashed border-indigo-300 bg-indigo-50/40 rounded-xl p-5 text-center space-y-2">
+          <p class="text-xs font-bold text-indigo-900">작성 완료된 월간 엑셀(.xlsx) 파일을 선택하세요</p>
+          <label class="inline-block cursor-pointer px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
+            📤 월간 이력 엑셀 업로드
+            <input type="file" accept=".xls,.xlsx" onchange="handleRetroExcelUpload(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl"></div>
 
@@ -779,6 +906,7 @@ let pendingQrEquipId = null;
 
 // 현장 점검 상태
 let activeInspectEquipId = null;
+let editingFromHistory = false;
 let draftResults = {};
 let activePinItemId = null;
 let inspectPhotoVisible = true;
@@ -1521,10 +1649,33 @@ function renderPrevNgBanner(eqId, currentRecId) {
 }
 
 function closeInspectForm() {
+  const wasHistory = editingFromHistory;
+  editingFromHistory = false;
   activeInspectEquipId = null;
+  document.getElementById('editHistoryModeBanner').classList.add('hidden');
   document.getElementById('inspectFormArea').classList.add('hidden');
   document.getElementById('equipListArea').classList.remove('hidden');
-  renderEquipGrid();
+  if (wasHistory) {
+    switchTab('history');
+  } else {
+    renderEquipGrid();
+  }
+}
+
+function editHistoryRecord(recId) {
+  const rec = records.find(r => r.id === recId);
+  if (!rec) return;
+  const eq = equipments.find(e => e.id === rec.equipId);
+  if (!eq) {
+    alert('해당 설비 마스터가 삭제되어 수정할 수 없습니다.');
+    return;
+  }
+  editingFromHistory = true;
+  document.getElementById('inspectDate').value = rec.date;
+  document.getElementById('inspectShift').value = rec.shift;
+  switchTab('inspect');
+  openInspectForm(rec.equipId);
+  document.getElementById('editHistoryModeBanner').classList.remove('hidden');
 }
 
 function toggleInspectPhoto() {
@@ -2014,6 +2165,7 @@ function renderHistory() {
             ${r.confirmer
               ? `<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">✓ 확인: ${escapeHtml(r.confirmer)}</span>`
               : `<button onclick="openApproveModal('${r.id}')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">✍️ 확인자 승인</button>`}
+            <button onclick="editHistoryRecord('${r.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">✏️ 수정</button>
             <button onclick="deleteRecord('${r.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 text-xs font-bold">삭제</button>
           </div>
         </div>
@@ -2968,6 +3120,289 @@ async function loadSampleSWFEM() {
   }
   renderAll();
   showToast('📋 화성공장 · FEM · SW 샘플 6개 설비가 등록되었습니다!');
+}
+
+
+// =========================================================================
+// 5. 과거 이력 일괄 소급 등록 (기간별 일괄 생성 + 월간 엑셀 업로드)
+// =========================================================================
+function openRetroModal() {
+  const month = document.getElementById('historyMonth').value || getTodayStr().slice(0, 7);
+  document.getElementById('retroExcelMonth').value = month;
+  document.getElementById('retroStartDate').value = `${month}-01`;
+  const [y, m] = month.split('-').map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  const today = getTodayStr();
+  const endCandidate = `${month}-${String(lastDay).padStart(2, '0')}`;
+  document.getElementById('retroEndDate').value = endCandidate > today ? today : endCandidate;
+
+  document.getElementById('retroWorker1').value = localStorage.getItem('cs_last_worker') || '';
+  document.getElementById('retroConfirmer').value = localStorage.getItem('cs_last_confirmer') || '';
+
+  const list = getScopedEquipments();
+  const box = document.getElementById('retroEquipCheckList');
+  box.innerHTML = list.length ? list.map(eq => `
+    <label class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold cursor-pointer">
+      <input type="checkbox" class="retro-eq-chk w-4 h-4 accent-indigo-600" value="${eq.id}" checked onchange="updateRetroPreviewCount()" />
+      <span class="truncate">${escapeHtml(eq.name)} <span class="text-[10px] text-slate-400">(${escapeHtml(eq.carModel || 'SW')})</span></span>
+    </label>
+  `).join('') : `<p class="text-xs text-slate-400 col-span-2 text-center py-3">등록된 설비가 없습니다.</p>`;
+
+  switchRetroTab('range');
+  updateRetroPreviewCount();
+  document.getElementById('retroModal').classList.remove('hidden');
+}
+
+function switchRetroTab(tab) {
+  ['range', 'excel'].forEach(t => {
+    document.getElementById(`retroPanel-${t}`).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById(`retroTab-${t}`);
+    btn.className = t === tab
+      ? 'flex-1 py-2 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-700'
+      : 'flex-1 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+  });
+}
+
+function toggleAllRetroEquips(checked) {
+  document.querySelectorAll('.retro-eq-chk').forEach(el => el.checked = checked);
+  updateRetroPreviewCount();
+}
+
+function getRetroTargetDates() {
+  const sStr = document.getElementById('retroStartDate').value;
+  const eStr = document.getElementById('retroEndDate').value;
+  const exWknd = document.getElementById('retroExcludeWeekend').checked;
+  if (!sStr || !eStr || sStr > eStr) return [];
+
+  const dates = [];
+  const cur = new Date(sStr + 'T00:00:00');
+  const end = new Date(eStr + 'T00:00:00');
+  while (cur <= end && dates.length < 366) {
+    const day = cur.getDay();
+    if (!exWknd || (day !== 0 && day !== 6)) {
+      dates.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`);
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+  return dates;
+}
+
+function updateRetroPreviewCount() {
+  const dates = getRetroTargetDates();
+  const shifts = [];
+  if (document.getElementById('retroShift1').checked) shifts.push('1조');
+  if (document.getElementById('retroShift2').checked) shifts.push('2조');
+  const eqIds = [...document.querySelectorAll('.retro-eq-chk:checked')].map(el => el.value);
+  const total = dates.length * shifts.length * eqIds.length;
+  document.getElementById('retroPreviewText').textContent =
+    `생성 예정: ${total}건 (${dates.length}일 × ${shifts.length}개조 × ${eqIds.length}대)`;
+}
+
+async function executeRetroRangeCreate() {
+  const dates = getRetroTargetDates();
+  const shifts = [];
+  if (document.getElementById('retroShift1').checked) shifts.push('1조');
+  if (document.getElementById('retroShift2').checked) shifts.push('2조');
+  const eqIds = [...document.querySelectorAll('.retro-eq-chk:checked')].map(el => el.value);
+  const w1 = document.getElementById('retroWorker1').value.trim();
+  const w2 = document.getElementById('retroWorker2').value.trim() || w1;
+  const confirmer = document.getElementById('retroConfirmer').value.trim();
+  const overwrite = document.getElementById('retroOverwrite').checked;
+  const numRule = document.getElementById('retroNumRule').value;
+
+  if (!dates.length) { alert('올바른 시작/종료 일자를 선택하세요.'); return; }
+  if (!shifts.length) { alert('1조 또는 2조를 최소 1개 선택하세요.'); return; }
+  if (!eqIds.length) { alert('대상 설비를 최소 1대 선택하세요.'); return; }
+  if (!w1) { alert('1조 작업자명을 입력하세요.'); return; }
+
+  const total = dates.length * shifts.length * eqIds.length;
+  if (!confirm(`총 ${total}건의 과거 점검 이력을 일괄 소급 등록할까요?`)) return;
+
+  let created = 0, skipped = 0;
+  for (const eqId of eqIds) {
+    const eq = equipments.find(e => e.id === eqId);
+    if (!eq) continue;
+    for (const date of dates) {
+      for (const shift of shifts) {
+        const recId = `${eq.id}_${date}_${shift}`;
+        if (!overwrite && records.some(r => r.id === recId)) {
+          skipped++;
+          continue;
+        }
+        const resultsArr = (eq.items || []).map((it, idx) => {
+          let val = 'O', status = 'OK';
+          if (it.displayType === 'NUM') {
+            const hasMin = it.min !== null && it.min !== '' && !isNaN(Number(it.min));
+            const hasMax = it.max !== null && it.max !== '' && !isNaN(Number(it.max));
+            if (numRule === 'EMPTY') {
+              val = ''; status = '';
+            } else if (hasMin && hasMax) {
+              const mn = Number(it.min), mx = Number(it.max);
+              if (numRule === 'RAND') {
+                const margin = (mx - mn) * 0.2;
+                val = String(+(mn + margin + Math.random() * (mx - mn - margin * 2)).toFixed(2));
+              } else {
+                val = String(+((mn + mx) / 2).toFixed(2));
+              }
+              status = 'OK';
+            } else {
+              val = ''; status = '';
+            }
+          }
+          return {
+            itemId: it.id, no: idx + 1, item: it.item, spec: it.spec,
+            displayType: it.displayType, unit: it.unit || '', min: it.min ?? null, max: it.max ?? null,
+            value: val, status, note: '', ngPhoto: null,
+            actionStatus: '', actionNote: '', actionBy: '', actionAt: null, afterPhoto: null
+          };
+        });
+
+        await persistRecord({
+          id: recId, equipId: eq.id, equipName: eq.name,
+          plant: eq.plant || '화성공장', line: eq.line || 'FEM', carModel: eq.carModel || 'SW',
+          date, shift, worker: shift === '1조' ? w1 : w2, workerSig: null,
+          confirmer, confirmerSig: null, confirmedAt: confirmer ? new Date().toISOString() : null,
+          results: resultsArr, generalNote: '', hasNG: false, savedAt: new Date().toISOString()
+        });
+        created++;
+      }
+    }
+  }
+
+  closeModal('retroModal');
+  renderAll();
+  showToast(`✅ 일괄 소급 완료: ${created}건 등록${skipped ? ` (${skipped}건 기존 유지)` : ''}`);
+}
+
+function exportMonthlyExcelForRetro() {
+  const m = document.getElementById('retroExcelMonth').value;
+  if (m) document.getElementById('historyMonth').value = m;
+  exportMonthlyExcel();
+}
+
+function handleRetroExcelUpload(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+
+  const fallbackMonth = document.getElementById('retroExcelMonth').value || getTodayStr().slice(0, 7);
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      let importedCount = 0;
+
+      for (const sheetName of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+        if (rows.length < 4) continue;
+
+        // 메타 행에서 년월 & 설비명 추출
+        let month = fallbackMonth;
+        let equipName = '';
+        for (let r = 0; r < Math.min(rows.length, 5); r++) {
+          for (let c = 0; c < (rows[r] || []).length; c++) {
+            const v = String(rows[r][c] || '').trim();
+            if (v === '점검년월' && rows[r][c + 1]) {
+              const mStr = String(rows[r][c + 1]).trim();
+              if (/^\d{4}-\d{2}$/.test(mStr)) month = mStr;
+            }
+            if (v === '설비명' && rows[r][c + 1]) equipName = String(rows[r][c + 1]).trim();
+          }
+        }
+
+        const eq = equipments.find(x => x.name === equipName || sheetName.startsWith(x.name.slice(0, 10)));
+        if (!eq) continue;
+
+        // 헤더 행 찾기 ('조' & 1..31)
+        let headerIdx = -1, dayStartCol = -1, shiftCol = -1, itemCol = -1;
+        for (let r = 0; r < Math.min(rows.length, 10); r++) {
+          const row = rows[r] || [];
+          const d1 = row.findIndex(x => String(x).trim() === '1');
+          const sc = row.findIndex(x => String(x).trim() === '조');
+          const ic = row.findIndex(x => String(x).replace(/\s+/g, '').includes('점검항목'));
+          if (d1 >= 0 && sc >= 0) { headerIdx = r; dayStartCol = d1; shiftCol = sc; itemCol = ic; break; }
+        }
+        if (headerIdx < 0) continue;
+
+        // 작업자/확인자 행 탐색
+        const findMetaRow = (kw) => rows.find(r => (r || []).some(c => String(c).replace(/\s+/g, '').includes(kw)));
+        const w1Row = findMetaRow('1조작업자');
+        const w2Row = findMetaRow('2조작업자');
+        const c1Row = findMetaRow('1조확인자');
+        const c2Row = findMetaRow('2조확인자');
+
+        // 일자별(1~31) × 조별(1조/2조) 파싱
+        for (let d = 1; d <= 31; d++) {
+          const col = dayStartCol + (d - 1);
+          const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+
+          for (const shift of ['1조', '2조']) {
+            const resultsArr = [];
+            let hasAnyVal = false;
+            let lastItemName = '';
+
+            for (let r = headerIdx + 1; r < rows.length; r++) {
+              const row = rows[r] || [];
+              const rowText = row.map(x => String(x)).join('');
+              if (rowText.includes('작업자') || rowText.includes('특기사항')) break;
+
+              const rawItem = itemCol >= 0 ? String(row[itemCol] || '').trim() : '';
+              if (rawItem) lastItemName = rawItem;
+              const rowShift = String(row[shiftCol] || '').trim();
+              if (rowShift !== shift) continue;
+
+              const it = (eq.items || []).find(i => i.item === lastItemName);
+              if (!it) continue;
+
+              const rawVal = String(row[col] ?? '').trim();
+              if (rawVal !== '') hasAnyVal = true;
+
+              let status = '';
+              if (rawVal === 'O' || rawVal === '○') status = 'OK';
+              else if (rawVal === 'X' || rawVal === '×') status = 'NG';
+              else if (rawVal === '/') status = 'NA';
+              else if (rawVal !== '' && !isNaN(Number(rawVal))) {
+                const num = Number(rawVal);
+                let ok = true;
+                if (it.min !== null && it.min !== '' && num < Number(it.min)) ok = false;
+                if (it.max !== null && it.max !== '' && num > Number(it.max)) ok = false;
+                status = ok ? 'OK' : 'NG';
+              }
+
+              resultsArr.push({
+                itemId: it.id, no: it.no, item: it.item, spec: it.spec,
+                displayType: it.displayType, unit: it.unit || '', min: it.min ?? null, max: it.max ?? null,
+                value: rawVal, status, note: '', ngPhoto: null,
+                actionStatus: status === 'NG' ? 'OPEN' : '', actionNote: '', actionBy: '', actionAt: null, afterPhoto: null
+              });
+            }
+
+            if (!hasAnyVal) continue;
+            const worker = String((shift === '1조' ? w1Row?.[col] : w2Row?.[col]) || '소급등록').trim();
+            const confirmer = String((shift === '1조' ? c1Row?.[col] : c2Row?.[col]) || '').trim();
+            const hasNG = resultsArr.some(x => x.status === 'NG');
+
+            await persistRecord({
+              id: `${eq.id}_${dateStr}_${shift}`,
+              equipId: eq.id, equipName: eq.name,
+              plant: eq.plant || '화성공장', line: eq.line || 'FEM', carModel: eq.carModel || 'SW',
+              date: dateStr, shift, worker, workerSig: null,
+              confirmer, confirmerSig: null, confirmedAt: confirmer ? new Date().toISOString() : null,
+              results: resultsArr, generalNote: '', hasNG, savedAt: new Date().toISOString()
+            });
+            importedCount++;
+          }
+        }
+      }
+
+      closeModal('retroModal');
+      renderAll();
+      showToast(importedCount ? `✅ 엑셀에서 ${importedCount}건의 과거 이력을 일괄 등록했습니다!` : '⚠️ 엑셀에서 가져올 점검 데이터를 찾지 못했습니다.');
+    } catch (err) {
+      alert('엑셀 이력 파싱 오류: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 function openImageModal(src, caption = '') {
