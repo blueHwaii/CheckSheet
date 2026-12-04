@@ -189,10 +189,17 @@
           </div>
         </div>
 
-        <!-- ★ 과거 이력 수정 모드 안내 배너 -->
-        <div id="editHistoryModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-xl p-3 flex items-center justify-between gap-2">
-          <span class="text-xs sm:text-sm font-extrabold text-indigo-800">✏️ 과거 점검 이력 수정 모드입니다. 내용을 수정한 뒤 하단 [💾 점검 결과 저장]을 누르세요.</span>
-          <button onclick="closeInspectForm()" class="px-2.5 py-1 rounded-lg bg-indigo-200 hover:bg-indigo-300 text-indigo-900 text-xs font-bold shrink-0">이력으로 돌아가기</button>
+        <!-- ★ 과거 이력 수정 모드 안내 배너 (확인자 수정 포함) -->
+        <div id="editHistoryModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-extrabold text-indigo-800">✏️ 과거 점검 이력 수정 모드입니다. 수정 후 하단 [💾 점검 결과 저장]을 누르세요.</span>
+            <button onclick="closeInspectForm()" class="px-2.5 py-1 rounded-lg bg-indigo-200 hover:bg-indigo-300 text-indigo-900 text-xs font-bold shrink-0">이력으로 돌아가기</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 bg-white/80 rounded-lg p-2 border border-indigo-200">
+            <label class="text-xs font-extrabold text-indigo-900 shrink-0">✓ 확인자명 수정:</label>
+            <input type="text" id="editHistoryConfirmerInput" placeholder="미승인 상태 (이름 입력 시 승인 처리)" class="flex-1 min-w-[160px] border border-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="button" onclick="document.getElementById('editHistoryConfirmerInput').value=''" class="px-2 py-1 rounded bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 text-[11px] font-bold">승인 초기화</button>
+          </div>
         </div>
 
         <!-- ★ 전 조(이전 점검) 이상 내역 자동 경고 배너 -->
@@ -580,9 +587,12 @@
           <canvas id="confirmerSigCanvas" width="380" height="120" class="sig-canvas w-full h-[120px] block"></canvas>
         </div>
       </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('approveModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
-        <button onclick="submitApproval()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold">승인 완료</button>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="clearApproveBtn" onclick="clearApproval()" class="hidden px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">승인 취소</button>
+        <div class="flex gap-2 ml-auto">
+          <button onclick="closeModal('approveModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">닫기</button>
+          <button onclick="submitApproval()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold">저장 / 승인</button>
+        </div>
       </div>
     </div>
   </div>
@@ -759,22 +769,36 @@
   <div id="retroModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base text-slate-900">⏪ 과거 점검 이력 일괄 소급 등록</h3>
+        <h3 class="font-extrabold text-base text-slate-900">⏪ 과거 점검 이력 일괄 소급 & 엑셀 가공 재업로드</h3>
         <button onclick="closeModal('retroModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
       </div>
 
       <!-- 소급 방식 탭 -->
       <div class="flex border-b border-slate-200">
         <button onclick="switchRetroTab('range')" id="retroTab-range" class="flex-1 py-2 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-700">
-          📅 기간별 일괄 생성 (웹)
+          1️⃣ 기간별 일괄 소급 생성
         </button>
         <button onclick="switchRetroTab('excel')" id="retroTab-excel" class="flex-1 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
-          📤 월간 엑셀 일괄 업로드
+          2️⃣ 엑셀 다운로드 · 가공 · 재업로드
         </button>
       </div>
 
       <!-- 방식 A: 기간별 일괄 생성 -->
       <div id="retroPanel-range" class="space-y-3.5">
+        <!-- 소급 완료 직후 안내 & 엑셀 다운로드 연동 배너 -->
+        <div id="retroDoneBanner" class="hidden bg-emerald-50 border-2 border-emerald-400 rounded-xl p-3.5 space-y-2">
+          <p id="retroDoneMsg" class="text-xs sm:text-sm font-extrabold text-emerald-900"></p>
+          <p class="text-xs text-emerald-800">방금 생성된 과거 이력을 엑셀로 내려받아 수치·불량·작업자·확인자·특기사항을 가공한 뒤 다시 재업로드할 수 있습니다.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="exportMonthlyExcelForRetro()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
+              📥 방금 소급한 월간 엑셀 다운로드
+            </button>
+            <button onclick="switchRetroTab('excel')" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow">
+              📤 가공한 엑셀 재업로드하러 가기 →
+            </button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">시작 일자</label>
@@ -821,7 +845,7 @@
           <select id="retroNumRule" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
             <option value="MID">규격 상·하한 중간값 자동 기입 (예: 0.4~0.7 → 0.55)</option>
             <option value="RAND">규격 내 정상 범위 랜덤 소수값 기입 (예: 0.48~0.62)</option>
-            <option value="EMPTY">빈칸으로 두고 나중에 개별 수정</option>
+            <option value="EMPTY">빈칸으로 두고 엑셀 가공/개별 수정</option>
           </select>
         </div>
 
@@ -836,7 +860,7 @@
           <div id="retroEquipCheckList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2 bg-slate-50 border border-slate-200 rounded-xl"></div>
         </div>
 
-        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
           <span id="retroPreviewText" class="text-xs font-extrabold text-indigo-900">생성 예정: 0건</span>
           <button onclick="executeRetroRangeCreate()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
             🚀 일괄 소급 등록 실행
@@ -844,29 +868,45 @@
         </div>
       </div>
 
-      <!-- 방식 B: 월간 엑셀 일괄 업로드 -->
+      <!-- 방식 B: 월간 엑셀 다운로드 · 가공 · 재업로드 -->
       <div id="retroPanel-excel" class="hidden space-y-4">
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
-          <p class="font-extrabold text-slate-900">💡 엑셀로 과거 이력(1일~31일)을 한 번에 올리는 방법</p>
-          <p>1. 아래 <strong>[📥 소급용 월간 엑셀 양식 받기]</strong>를 눌러 현재 설비들의 월간 시트를 다운로드합니다.</p>
-          <p>2. 엑셀에서 <strong>1일~31일 칸에 점검 결과(O, X, /, 또는 수치)</strong>와 하단 <strong>작업자/확인자</strong>를 채워 저장합니다.</p>
-          <p>3. 저장한 엑셀 파일을 아래에 업로드하면 일자별·조별 이력이 전산에 일괄 반영됩니다.</p>
+          <p class="font-extrabold text-slate-900">💡 일괄 소급 후 엑셀 가공 → 재업로드 절차</p>
+          <p>1. 아래 <strong>[📥 월간 엑셀 다운로드]</strong>를 눌러 현재 등록(또는 방금 소급)된 1일~31일 이력 엑셀을 내려받습니다.</p>
+          <p>2. 엑셀에서 <strong>점검결과(O, X, /, 수치), 1조/2조 작업자, 1조/2조 확인자, 1조/2조 특기사항</strong>을 자유롭게 수정·가공해 저장합니다.</p>
+          <p>3. 수정한 엑셀 파일을 아래에 재업로드하면 <strong>기존 사진·서명·조치이력은 유지</strong>되면서 가공된 데이터가 전산에 일괄 반영됩니다.</p>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3">
           <div class="flex items-center gap-2">
             <label class="text-xs font-bold text-slate-600">대상 년월:</label>
             <input type="month" id="retroExcelMonth" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
           </div>
           <button onclick="exportMonthlyExcelForRetro()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
-            📥 소급용 월간 엑셀 양식 받기
+            📥 월간 엑셀 다운로드 (가공용)
           </button>
         </div>
+
         <div class="border-2 border-dashed border-indigo-300 bg-indigo-50/40 rounded-xl p-5 text-center space-y-2">
-          <p class="text-xs font-bold text-indigo-900">작성 완료된 월간 엑셀(.xlsx) 파일을 선택하세요</p>
+          <p class="text-xs font-bold text-indigo-900">가공 완료된 월간 엑셀(.xlsx / .xls) 파일을 선택하세요</p>
           <label class="inline-block cursor-pointer px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
-            📤 월간 이력 엑셀 업로드
+            📤 가공된 월간 엑셀 재업로드
             <input type="file" accept=".xls,.xlsx" onchange="handleRetroExcelUpload(event)" class="hidden" />
           </label>
+        </div>
+
+        <!-- 재업로드 파싱 미리보기 및 확정 영역 -->
+        <div id="retroExcelPreviewBox" class="hidden bg-white border-2 border-indigo-400 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-extrabold text-sm text-indigo-900">📋 재업로드 데이터 확인</h4>
+            <span id="retroExcelSummaryBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold"></span>
+          </div>
+          <div id="retroExcelPreviewList" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="cancelRetroExcelImport()" class="px-3.5 py-2 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">취소</button>
+            <button onclick="confirmRetroExcelImport()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
+              ✅ 전산에 일괄 소급 반영
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1675,6 +1715,7 @@ function editHistoryRecord(recId) {
   document.getElementById('inspectShift').value = rec.shift;
   switchTab('inspect');
   openInspectForm(rec.equipId);
+  document.getElementById('editHistoryConfirmerInput').value = rec.confirmer || '';
   document.getElementById('editHistoryModeBanner').classList.remove('hidden');
 }
 
@@ -1954,9 +1995,11 @@ async function saveInspectionRecord() {
     shift,
     worker,
     workerSig: sigPads['workerSigCanvas']?.toDataURL() || prevRec?.workerSig || null,
-    confirmer: prevRec?.confirmer || '',
-    confirmerSig: prevRec?.confirmerSig || null,
-    confirmedAt: prevRec?.confirmedAt || null,
+    confirmer: editingFromHistory ? document.getElementById('editHistoryConfirmerInput').value.trim() : (prevRec?.confirmer || ''),
+    confirmerSig: (editingFromHistory && !document.getElementById('editHistoryConfirmerInput').value.trim()) ? null : (prevRec?.confirmerSig || null),
+    confirmedAt: editingFromHistory
+      ? (document.getElementById('editHistoryConfirmerInput').value.trim() ? (prevRec?.confirmedAt || new Date().toISOString()) : null)
+      : (prevRec?.confirmedAt || null),
     results: resultsArr,
     generalNote: document.getElementById('generalNoteInput').value.trim(),
     hasNG,
@@ -2163,7 +2206,7 @@ function renderHistory() {
           </div>
           <div class="flex items-center gap-2">
             ${r.confirmer
-              ? `<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">✓ 확인: ${escapeHtml(r.confirmer)}</span>`
+              ? `<button onclick="openApproveModal('${r.id}')" title="클릭하여 확인자 수정 또는 승인 취소" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition">✓ 확인: ${escapeHtml(r.confirmer)} <span class="text-[10px] text-blue-500 ml-0.5">✎</span></button>`
               : `<button onclick="openApproveModal('${r.id}')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">✍️ 확인자 승인</button>`}
             <button onclick="editHistoryRecord('${r.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">✏️ 수정</button>
             <button onclick="deleteRecord('${r.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 text-xs font-bold">삭제</button>
@@ -2182,11 +2225,14 @@ function renderHistory() {
   }).join('');
 }
 
-// ★ 확인자 승인 모달 (전자서명)
+// ★ 확인자 승인 / 수정 / 취소 모달 (전자서명)
 function openApproveModal(recId) {
+  const rec = records.find(r => r.id === recId);
+  if (!rec) return;
   approvingRecordId = recId;
-  document.getElementById('approveNameInput').value = localStorage.getItem('cs_last_confirmer') || '';
-  sigPads['confirmerSigCanvas']?.clear();
+  document.getElementById('approveNameInput').value = rec.confirmer || localStorage.getItem('cs_last_confirmer') || '';
+  sigPads['confirmerSigCanvas']?.loadDataURL(rec.confirmerSig || null);
+  document.getElementById('clearApproveBtn').classList.toggle('hidden', !rec.confirmer);
   document.getElementById('approveModal').classList.remove('hidden');
 }
 
@@ -2202,7 +2248,20 @@ async function submitApproval() {
   await persistRecord(rec);
   closeModal('approveModal');
   renderAll();
-  showToast('✓ 확인자 승인이 완료되었습니다.');
+  showToast('✓ 확인자 정보가 저장되었습니다.');
+}
+
+async function clearApproval() {
+  const rec = records.find(r => r.id === approvingRecordId);
+  if (!rec) return;
+  if (!confirm('확인자 승인을 취소(미승인 상태로 변경)할까요?')) return;
+  rec.confirmer = '';
+  rec.confirmerSig = null;
+  rec.confirmedAt = null;
+  await persistRecord(rec);
+  closeModal('approveModal');
+  renderAll();
+  showToast('확인자 승인이 취소되었습니다.');
 }
 
 // ★ 불량 조치 (Before / After) 모달
@@ -2444,7 +2503,7 @@ function exportMonthlyExcel() {
     rows.push([eq.type === 'shipping' ? '출하검사 체크시트' : '일상점검표']);
     rows.push([
       `공장 : ${eq.plant || '화성공장'}`, `라인 : ${eq.line || 'FEM'}`,
-      '점검년월', month, `차종 : ${eq.carModel || ''}`, '설비명', eq.name, `점검시기 : ${eq.timing || '시업 시'}`
+      '점검년월', month, `차종 : ${eq.carModel || ''}`, '설비명', eq.name, `점검시기 : ${eq.timing || '시업 시'}`, '설비ID', eq.id
     ]);
     rows.push(['NO.', '구분', '점검항목', '규격', '점검방법', '표시방법', '조', ...days]);
 
@@ -2473,6 +2532,8 @@ function exportMonthlyExcel() {
     const w2 = ['', '', '', '', '', '2조 작업자', '2조'];
     const c1 = ['', '', '', '', '', '1조 확인자', '1조'];
     const c2 = ['', '', '', '', '', '2조 확인자', '2조'];
+    const n1 = ['', '', '', '', '', '1조 특기사항', '1조'];
+    const n2 = ['', '', '', '', '', '2조 특기사항', '2조'];
     const notes = [];
 
     days.forEach(d => {
@@ -2481,6 +2542,7 @@ function exportMonthlyExcel() {
       const r2 = records.find(r => r.equipId === eq.id && r.date === dStr && r.shift === '2조');
       w1.push(r1?.worker || ''); w2.push(r2?.worker || '');
       c1.push(r1?.confirmer || ''); c2.push(r2?.confirmer || '');
+      n1.push(r1?.generalNote || ''); n2.push(r2?.generalNote || '');
       [r1, r2].forEach(r => {
         if (!r) return;
         const ngNotes = (r.results || []).filter(x => x.note || x.actionNote)
@@ -2490,7 +2552,7 @@ function exportMonthlyExcel() {
       });
     });
 
-    rows.push(w1, w2, c1, c2, ['특기사항', notes.join(' | ')]);
+    rows.push(w1, w2, c1, c2, n1, n2, ['특기사항 요약', notes.join(' | ')]);
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 20 }, { wch: 30 }, { wch: 12 }, { wch: 10 }, { wch: 6 }, ...days.map(() => ({ wch: 5 }))];
     const safeName = `${eq.name}_${eq.carModel || ''}`.replace(/[\\/?*[\]:]/g, '').slice(0, 30) || 'Sheet';
@@ -3124,8 +3186,10 @@ async function loadSampleSWFEM() {
 
 
 // =========================================================================
-// 5. 과거 이력 일괄 소급 등록 (기간별 일괄 생성 + 월간 엑셀 업로드)
+// 5. 과거 이력 일괄 소급 등록 (기간별 일괄 생성 + 월간 엑셀 가공 재업로드)
 // =========================================================================
+let pendingRetroRecords = [];
+
 function openRetroModal() {
   const month = document.getElementById('historyMonth').value || getTodayStr().slice(0, 7);
   document.getElementById('retroExcelMonth').value = month;
@@ -3138,6 +3202,8 @@ function openRetroModal() {
 
   document.getElementById('retroWorker1').value = localStorage.getItem('cs_last_worker') || '';
   document.getElementById('retroConfirmer').value = localStorage.getItem('cs_last_confirmer') || '';
+  document.getElementById('retroDoneBanner').classList.add('hidden');
+  cancelRetroExcelImport();
 
   const list = getScopedEquipments();
   const box = document.getElementById('retroEquipCheckList');
@@ -3269,15 +3335,39 @@ async function executeRetroRangeCreate() {
     }
   }
 
-  closeModal('retroModal');
+  // 소급 완료 후 대상 년월 동기화 & 바로 엑셀 다운로드 유도 배너 표시
+  const targetMonth = dates[0].slice(0, 7);
+  document.getElementById('retroExcelMonth').value = targetMonth;
+  document.getElementById('historyMonth').value = targetMonth;
   renderAll();
-  showToast(`✅ 일괄 소급 완료: ${created}건 등록${skipped ? ` (${skipped}건 기존 유지)` : ''}`);
+
+  document.getElementById('retroDoneMsg').textContent =
+    `✅ 일괄 소급 완료: ${created}건 등록${skipped ? ` (${skipped}건 기존 유지)` : ''}`;
+  document.getElementById('retroDoneBanner').classList.remove('hidden');
+  showToast(`✅ ${created}건 일괄 소급 완료! 엑셀로 내려받아 가공할 수 있습니다.`);
 }
 
 function exportMonthlyExcelForRetro() {
   const m = document.getElementById('retroExcelMonth').value;
   if (m) document.getElementById('historyMonth').value = m;
   exportMonthlyExcel();
+}
+
+function normalizeExcelCheckVal(rawVal, itemDef) {
+  const s = String(rawVal ?? '').trim();
+  if (!s) return { value: '', status: '' };
+  const upper = s.toUpperCase();
+  if (['O', '○', 'ㅇ', 'OK', '정상'].includes(upper)) return { value: 'O', status: 'OK' };
+  if (['X', '×', 'NG', '불량'].includes(upper)) return { value: 'X', status: 'NG' };
+  if (['/', '해당무', 'N/A', '-'].includes(upper)) return { value: '/', status: 'NA' };
+  if (!isNaN(Number(s))) {
+    const num = Number(s);
+    let ok = true;
+    if (itemDef && itemDef.min !== null && itemDef.min !== '' && num < Number(itemDef.min)) ok = false;
+    if (itemDef && itemDef.max !== null && itemDef.max !== '' && num > Number(itemDef.max)) ok = false;
+    return { value: s, status: ok ? 'OK' : 'NG' };
+  }
+  return { value: s, status: 'OK' };
 }
 
 function handleRetroExcelUpload(event) {
@@ -3287,122 +3377,210 @@ function handleRetroExcelUpload(event) {
 
   const fallbackMonth = document.getElementById('retroExcelMonth').value || getTodayStr().slice(0, 7);
   const reader = new FileReader();
-  reader.onload = async (e) => {
+  reader.onload = (e) => {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-      let importedCount = 0;
+      const parsedRecords = [];
+      const sheetSummaries = [];
 
       for (const sheetName of wb.SheetNames) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
         if (rows.length < 4) continue;
 
-        // 메타 행에서 년월 & 설비명 추출
+        // 메타 행에서 년월, 설비ID, 설비명, 공장, 라인, 차종 추출
         let month = fallbackMonth;
-        let equipName = '';
-        for (let r = 0; r < Math.min(rows.length, 5); r++) {
+        let equipIdMeta = '', equipName = '', plantMeta = '', lineMeta = '', carMeta = '';
+        for (let r = 0; r < Math.min(rows.length, 6); r++) {
           for (let c = 0; c < (rows[r] || []).length; c++) {
             const v = String(rows[r][c] || '').trim();
             if (v === '점검년월' && rows[r][c + 1]) {
               const mStr = String(rows[r][c + 1]).trim();
               if (/^\d{4}-\d{2}$/.test(mStr)) month = mStr;
             }
+            if (v === '설비ID' && rows[r][c + 1]) equipIdMeta = String(rows[r][c + 1]).trim();
             if (v === '설비명' && rows[r][c + 1]) equipName = String(rows[r][c + 1]).trim();
+            if (v.startsWith('공장 :')) plantMeta = v.split(':')[1].trim();
+            if (v.startsWith('라인 :')) lineMeta = v.split(':')[1].trim();
+            if (v.startsWith('차종 :')) carMeta = v.split(':')[1].trim();
           }
         }
 
-        const eq = equipments.find(x => x.name === equipName || sheetName.startsWith(x.name.slice(0, 10)));
+        // 설비 정확 매칭 (ID 우선 -> 공장/라인/차종/설비명 -> 설비명/시트명)
+        let eq = equipIdMeta ? equipments.find(x => x.id === equipIdMeta) : null;
+        if (!eq && equipName) {
+          eq = equipments.find(x =>
+            x.name === equipName &&
+            (!plantMeta || (x.plant || '화성공장') === plantMeta) &&
+            (!lineMeta || (x.line || 'FEM') === lineMeta) &&
+            (!carMeta || (x.carModel || 'SW') === carMeta)
+          ) || equipments.find(x => x.name === equipName);
+        }
+        if (!eq) {
+          eq = equipments.find(x => sheetName.startsWith(x.name.slice(0, 10)));
+        }
         if (!eq) continue;
 
         // 헤더 행 찾기 ('조' & 1..31)
-        let headerIdx = -1, dayStartCol = -1, shiftCol = -1, itemCol = -1;
+        let headerIdx = -1, dayStartCol = -1, shiftCol = -1, itemCol = -1, noCol = -1;
         for (let r = 0; r < Math.min(rows.length, 10); r++) {
           const row = rows[r] || [];
           const d1 = row.findIndex(x => String(x).trim() === '1');
           const sc = row.findIndex(x => String(x).trim() === '조');
           const ic = row.findIndex(x => String(x).replace(/\s+/g, '').includes('점검항목'));
-          if (d1 >= 0 && sc >= 0) { headerIdx = r; dayStartCol = d1; shiftCol = sc; itemCol = ic; break; }
+          const nc = row.findIndex(x => ['NO.', 'NO', '순서'].includes(String(x).replace(/\s+/g, '').toUpperCase()));
+          if (d1 >= 0 && sc >= 0) { headerIdx = r; dayStartCol = d1; shiftCol = sc; itemCol = ic; noCol = nc; break; }
         }
         if (headerIdx < 0) continue;
 
-        // 작업자/확인자 행 탐색
+        // 작업자/확인자/특기사항 행 탐색
         const findMetaRow = (kw) => rows.find(r => (r || []).some(c => String(c).replace(/\s+/g, '').includes(kw)));
         const w1Row = findMetaRow('1조작업자');
         const w2Row = findMetaRow('2조작업자');
         const c1Row = findMetaRow('1조확인자');
         const c2Row = findMetaRow('2조확인자');
+        const n1Row = findMetaRow('1조특기사항');
+        const n2Row = findMetaRow('2조특기사항');
 
-        // 일자별(1~31) × 조별(1조/2조) 파싱
+        let sheetRecCount = 0, sheetNgCount = 0;
+
         for (let d = 1; d <= 31; d++) {
           const col = dayStartCol + (d - 1);
           const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+          // 유효하지 않은 날짜(예: 2월 30일) 스킵
+          const checkDate = new Date(dateStr + 'T00:00:00');
+          if (isNaN(checkDate.getTime()) || checkDate.getDate() !== d) continue;
 
           for (const shift of ['1조', '2조']) {
+            const recId = `${eq.id}_${dateStr}_${shift}`;
+            const prevRec = records.find(r => r.id === recId);
+
             const resultsArr = [];
             let hasAnyVal = false;
             let lastItemName = '';
+            let lastItemNo = null;
 
             for (let r = headerIdx + 1; r < rows.length; r++) {
               const row = rows[r] || [];
               const rowText = row.map(x => String(x)).join('');
-              if (rowText.includes('작업자') || rowText.includes('특기사항')) break;
+              if (rowText.includes('1조 작업자') || rowText.includes('1조작업자') || rowText.includes('특기사항')) break;
 
+              const rawNo = noCol >= 0 ? String(row[noCol] || '').trim() : '';
+              if (rawNo && !isNaN(Number(rawNo))) lastItemNo = Number(rawNo);
               const rawItem = itemCol >= 0 ? String(row[itemCol] || '').trim() : '';
               if (rawItem) lastItemName = rawItem;
+
               const rowShift = String(row[shiftCol] || '').trim();
               if (rowShift !== shift) continue;
 
-              const it = (eq.items || []).find(i => i.item === lastItemName);
+              // NO. + 항목명 복합 매칭 (동일 항목명 중복 대응)
+              let it = null;
+              if (lastItemNo !== null) {
+                it = (eq.items || []).find((x, i) => (x.no || i + 1) === lastItemNo && (!lastItemName || x.item === lastItemName));
+              }
+              if (!it && lastItemName) {
+                it = (eq.items || []).find(i => i.item === lastItemName);
+              }
+              if (!it && lastItemNo !== null) {
+                it = (eq.items || [])[lastItemNo - 1];
+              }
               if (!it) continue;
 
               const rawVal = String(row[col] ?? '').trim();
               if (rawVal !== '') hasAnyVal = true;
 
-              let status = '';
-              if (rawVal === 'O' || rawVal === '○') status = 'OK';
-              else if (rawVal === 'X' || rawVal === '×') status = 'NG';
-              else if (rawVal === '/') status = 'NA';
-              else if (rawVal !== '' && !isNaN(Number(rawVal))) {
-                const num = Number(rawVal);
-                let ok = true;
-                if (it.min !== null && it.min !== '' && num < Number(it.min)) ok = false;
-                if (it.max !== null && it.max !== '' && num > Number(it.max)) ok = false;
-                status = ok ? 'OK' : 'NG';
-              }
+              const norm = normalizeExcelCheckVal(rawVal, it);
+              const prevItem = prevRec?.results?.find(x => x.itemId === it.id);
 
               resultsArr.push({
                 itemId: it.id, no: it.no, item: it.item, spec: it.spec,
                 displayType: it.displayType, unit: it.unit || '', min: it.min ?? null, max: it.max ?? null,
-                value: rawVal, status, note: '', ngPhoto: null,
-                actionStatus: status === 'NG' ? 'OPEN' : '', actionNote: '', actionBy: '', actionAt: null, afterPhoto: null
+                value: norm.value, status: norm.status,
+                note: prevItem?.note || '',
+                ngPhoto: prevItem?.ngPhoto || null,
+                actionStatus: norm.status === 'NG' ? (prevItem?.actionStatus || 'OPEN') : '',
+                actionNote: prevItem?.actionNote || '',
+                actionBy: prevItem?.actionBy || '',
+                actionAt: prevItem?.actionAt || null,
+                afterPhoto: prevItem?.afterPhoto || null
               });
             }
 
-            if (!hasAnyVal) continue;
-            const worker = String((shift === '1조' ? w1Row?.[col] : w2Row?.[col]) || '소급등록').trim();
-            const confirmer = String((shift === '1조' ? c1Row?.[col] : c2Row?.[col]) || '').trim();
-            const hasNG = resultsArr.some(x => x.status === 'NG');
+            const workerCell = String((shift === '1조' ? w1Row?.[col] : w2Row?.[col]) ?? '').trim();
+            const confirmerCell = String((shift === '1조' ? c1Row?.[col] : c2Row?.[col]) ?? '').trim();
+            const noteCell = String((shift === '1조' ? n1Row?.[col] : n2Row?.[col]) ?? '').trim();
 
-            await persistRecord({
-              id: `${eq.id}_${dateStr}_${shift}`,
-              equipId: eq.id, equipName: eq.name,
-              plant: eq.plant || '화성공장', line: eq.line || 'FEM', carModel: eq.carModel || 'SW',
-              date: dateStr, shift, worker, workerSig: null,
-              confirmer, confirmerSig: null, confirmedAt: confirmer ? new Date().toISOString() : null,
-              results: resultsArr, generalNote: '', hasNG, savedAt: new Date().toISOString()
+            if (!hasAnyVal && !workerCell && !confirmerCell && !noteCell) continue;
+
+            const hasNG = resultsArr.some(x => x.status === 'NG');
+            if (hasNG) sheetNgCount++;
+            sheetRecCount++;
+
+            parsedRecords.push({
+              id: recId,
+              equipId: eq.id,
+              equipName: eq.name,
+              plant: eq.plant || '화성공장',
+              line: eq.line || 'FEM',
+              carModel: eq.carModel || 'SW',
+              date: dateStr,
+              shift,
+              worker: workerCell || prevRec?.worker || '소급등록',
+              workerSig: prevRec?.workerSig || null,
+              confirmer: confirmerCell,
+              confirmerSig: confirmerCell ? (prevRec?.confirmerSig || null) : null,
+              confirmedAt: confirmerCell ? (prevRec?.confirmedAt || new Date().toISOString()) : null,
+              results: resultsArr,
+              generalNote: noteCell !== '' ? noteCell : (prevRec?.generalNote || ''),
+              hasNG,
+              savedAt: new Date().toISOString()
             });
-            importedCount++;
           }
+        }
+
+        if (sheetRecCount > 0) {
+          sheetSummaries.push({ name: eq.name, month, count: sheetRecCount, ng: sheetNgCount });
         }
       }
 
-      closeModal('retroModal');
-      renderAll();
-      showToast(importedCount ? `✅ 엑셀에서 ${importedCount}건의 과거 이력을 일괄 등록했습니다!` : '⚠️ 엑셀에서 가져올 점검 데이터를 찾지 못했습니다.');
+      if (!parsedRecords.length) {
+        alert('엑셀에서 반영할 점검 데이터를 찾지 못했습니다. (앱에서 다운로드한 월간 엑셀 양식을 사용해 주세요)');
+        return;
+      }
+
+      pendingRetroRecords = parsedRecords;
+      document.getElementById('retroExcelSummaryBadge').textContent = `총 ${parsedRecords.length}건 인식`;
+      document.getElementById('retroExcelPreviewList').innerHTML = sheetSummaries.map(s => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <span class="font-extrabold text-slate-800">${escapeHtml(s.name)} <span class="text-slate-400 font-normal">(${s.month})</span></span>
+          <span class="font-bold text-indigo-700">${s.count}건 ${s.ng ? `<span class="text-red-600 ml-1">(불량 ${s.ng})</span>` : '(정상)'}</span>
+        </div>
+      `).join('');
+      document.getElementById('retroExcelPreviewBox').classList.remove('hidden');
     } catch (err) {
       alert('엑셀 이력 파싱 오류: ' + err.message);
     }
   };
   reader.readAsArrayBuffer(file);
+}
+
+function cancelRetroExcelImport() {
+  pendingRetroRecords = [];
+  const box = document.getElementById('retroExcelPreviewBox');
+  if (box) box.classList.add('hidden');
+}
+
+async function confirmRetroExcelImport() {
+  if (!pendingRetroRecords.length) return;
+  const count = pendingRetroRecords.length;
+  const targetMonth = pendingRetroRecords[0]?.date?.slice(0, 7);
+  for (const rec of pendingRetroRecords) {
+    await persistRecord(rec);
+  }
+  cancelRetroExcelImport();
+  if (targetMonth) document.getElementById('historyMonth').value = targetMonth;
+  closeModal('retroModal');
+  renderAll();
+  showToast(`✅ 가공된 엑셀에서 ${count}건의 과거 이력을 일괄 반영했습니다!`);
 }
 
 function openImageModal(src, caption = '') {
