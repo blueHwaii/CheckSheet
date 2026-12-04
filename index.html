@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>설비 일상점검 전산관리 시스템</title>
+  <title>설비 일상점검 통합 전산관리 시스템</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Excel .xls/.xlsx 읽기 & 쓰기) -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -47,19 +51,22 @@
     .photo-stage { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
     .photo-stage img { max-width: 100%; max-height: 360px; object-fit: contain; display: block; border-radius: 0.5rem; }
     .admin-photo-stage img { max-height: 460px; }
-    .item-highlight { ring: 2px solid #f59e0b; background-color: #fffbeb !important; border-color: #f59e0b !important; }
+    .item-highlight { background-color: #fffbeb !important; border-color: #f59e0b !important; }
+    .sig-canvas { touch-action: none; cursor: crosshair; background: #ffffff; }
+    .tv-mode header, .tv-mode #globalScopeBar { display: none !important; }
+    .tv-mode main { max-width: 100% !important; padding: 16px !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="text-slate-800 pb-20">
+<body class="text-slate-800 pb-24">
 
-  <!-- 상단 헤더 -->
+  <!-- ===================== 상단 헤더 ===================== -->
   <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
-    <div class="max-w-6xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="bg-blue-600 text-white text-xs font-extrabold px-2 py-1 rounded-md shrink-0">CHECK</span>
-        <h1 class="font-bold text-base sm:text-lg truncate">설비 일상점검 전산관리</h1>
+        <span class="bg-blue-600 text-white text-xs font-extrabold px-2 py-1 rounded-md shrink-0">SMART CHECK</span>
+        <h1 class="font-bold text-sm sm:text-lg truncate">설비 일상점검 통합 전산관리</h1>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button onclick="openSyncModal()" id="syncStatusBtn" class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
@@ -70,25 +77,52 @@
     </div>
 
     <!-- 메인 탭 네비게이션 -->
-    <nav class="bg-slate-800 border-t border-slate-700">
-      <div class="max-w-6xl mx-auto px-2 sm:px-5 flex">
-        <button onclick="switchTab('inspect')" id="tab-inspect" class="tab-btn flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-bold border-b-2 border-blue-400 text-white">
+    <nav class="bg-slate-800 border-t border-slate-700 overflow-x-auto no-scrollbar">
+      <div class="max-w-7xl mx-auto px-2 sm:px-5 flex min-w-max">
+        <button onclick="switchTab('inspect')" id="tab-inspect" class="tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-blue-400 text-white">
           📋 현장 점검
         </button>
-        <button onclick="switchTab('history')" id="tab-history" class="tab-btn flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
-          📊 점검 이력
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
+          📺 실시간 현황판
         </button>
-        <button onclick="requestAdminTab()" id="tab-admin" class="tab-btn flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
-          ⚙️ 관리자 (엑셀/사진)
+        <button onclick="switchTab('history')" id="tab-history" class="tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
+          📊 이력 · 조치 · 추이
+        </button>
+        <button onclick="requestAdminTab()" id="tab-admin" class="tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
+          ⚙️ 관리자 (엑셀/사진/QR)
         </button>
       </div>
     </nav>
   </header>
 
-  <!-- 메인 컨테이너 -->
-  <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-4">
+  <!-- ===================== 글로벌 공장 / 라인 / 차종 선택 바 ===================== -->
+  <div id="globalScopeBar" class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
+      <span class="text-xs font-extrabold text-slate-500 hidden sm:inline">🏭 구분 필터</span>
+      <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-[105px]">
+        <label class="text-[11px] font-bold text-slate-500 shrink-0">공장</label>
+        <select id="filterPlant" onchange="onScopeFilterChange()" class="w-full sm:w-32 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+      </div>
+      <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-[105px]">
+        <label class="text-[11px] font-bold text-slate-500 shrink-0">라인</label>
+        <select id="filterLine" onchange="onScopeFilterChange()" class="w-full sm:w-28 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+      </div>
+      <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-[105px]">
+        <label class="text-[11px] font-bold text-slate-500 shrink-0">차종</label>
+        <select id="filterCar" onchange="onScopeFilterChange()" class="w-full sm:w-28 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+      </div>
+      <button onclick="resetScopeFilters()" class="text-[11px] font-bold text-slate-500 hover:text-blue-600 px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 ml-auto sm:ml-0">
+        전체보기
+      </button>
+    </div>
+  </div>
 
-    <!-- ===================== 1. 현장 점검 탭 ===================== -->
+  <!-- ===================== 메인 컨테이너 ===================== -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 pt-4">
+
+    <!-- ===================================================================== -->
+    <!-- 1. 현장 점검 탭 -->
+    <!-- ===================================================================== -->
     <section id="view-inspect" class="space-y-4">
       <!-- 점검 조건 바 -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-4 flex flex-wrap items-end gap-3">
@@ -113,19 +147,19 @@
       <div id="equipListArea">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-sm font-extrabold text-slate-700">점검할 설비 선택 (<span id="equipCountBadge">0</span>대)</h2>
-          <span class="text-xs text-slate-500" id="todayProgressText"></span>
+          <span class="text-xs font-semibold text-slate-500" id="todayProgressText"></span>
         </div>
         <div id="equipGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         <!-- 빈 상태 -->
         <div id="emptyEquipState" class="hidden bg-white rounded-xl border-2 border-dashed border-slate-300 p-8 text-center space-y-4">
           <div class="text-4xl">📂</div>
           <div>
-            <p class="font-bold text-slate-700 text-base">등록된 체크시트가 없습니다.</p>
-            <p class="text-sm text-slate-500 mt-1">현장 엑셀 체크시트(.xls/.xlsx)를 업로드하거나 샘플 데이터로 바로 시작해 보세요.</p>
+            <p class="font-bold text-slate-700 text-base">표시할 설비 체크시트가 없습니다.</p>
+            <p class="text-sm text-slate-500 mt-1">상단 공장·라인·차종 필터를 [전체]로 바꾸거나, 엑셀 체크시트를 업로드해 보세요.</p>
           </div>
           <div class="flex flex-wrap justify-center gap-2">
             <button onclick="requestAdminTab()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-4 py-2.5 rounded-lg shadow">
-              📤 엑셀 체크시트 업로드하러 가기
+              📤 엑셀 체크시트 업로드
             </button>
             <button onclick="loadSampleSWFEM()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm px-4 py-2.5 rounded-lg shadow">
               📋 SW FEM 샘플(6개 설비) 불러오기
@@ -155,10 +189,19 @@
           </div>
         </div>
 
+        <!-- ★ 전 조(이전 점검) 이상 내역 자동 경고 배너 -->
+        <div id="prevNgBanner" class="hidden bg-red-50 border-2 border-red-400 rounded-xl p-3.5 shadow-sm space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs sm:text-sm font-extrabold text-red-700">🚨 이전 점검 이상(불량) 인수인계 알림</span>
+            <span id="prevNgMeta" class="text-[11px] font-bold text-red-600"></span>
+          </div>
+          <div id="prevNgContent" class="text-xs text-red-900 space-y-1"></div>
+        </div>
+
         <!-- 설비 사진 + 점검 부위 핀 뷰어 -->
         <div id="inspectPhotoBox" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold text-slate-600">📍 설비 점검 부위 안내 (번호를 누르면 해당 항목으로 이동합니다)</span>
+          <div class="flex items-center justify-between mb-2 flex-wrap gap-1">
+            <span class="text-xs font-bold text-slate-600">📍 설비 점검 부위 안내 (번호를 누르면 해당 항목으로 이동)</span>
             <div class="flex items-center gap-2 text-[11px] font-semibold">
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>미점검</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>정상</span>
@@ -176,13 +219,25 @@
         <!-- 점검 항목 리스트 -->
         <div id="inspectItemsContainer" class="space-y-3"></div>
 
-        <!-- 전체 특기사항 및 저장 -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <!-- 전체 특기사항 + 작업자 손가락 전자서명 + 저장 -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
           <div>
             <label class="block text-sm font-extrabold text-slate-700 mb-1">📝 전체 특기사항 (이상 발생 시 공무 연락 내용 등)</label>
-            <textarea id="generalNoteInput" rows="3" placeholder="특기사항이나 전달할 내용을 입력하세요." class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+            <textarea id="generalNoteInput" rows="2" placeholder="특기사항이나 다음 조에 전달할 내용을 입력하세요." class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+
+          <!-- ★ 작업자 전자서명 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-sm font-extrabold text-slate-700">✍️ 작업자 전자서명 (손가락 또는 마우스로 서명)</label>
+              <button type="button" onclick="clearSignature('workerSigCanvas')" class="text-xs font-bold text-slate-500 hover:text-red-600 px-2 py-1 rounded bg-slate-100">서명 지우기</button>
+            </div>
+            <div class="border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white max-w-md">
+              <canvas id="workerSigCanvas" width="420" height="130" class="sig-canvas w-full h-[120px] block"></canvas>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <div id="inspectSummaryPill" class="text-xs font-bold text-slate-600"></div>
             <div class="flex gap-2 w-full sm:w-auto">
               <button onclick="closeInspectForm()" class="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm">취소</button>
@@ -195,18 +250,75 @@
       </div>
     </section>
 
-    <!-- ===================== 2. 점검 이력 탭 ===================== -->
+    <!-- ===================================================================== -->
+    <!-- 2. 실시간 점검 현황판 (PC/TV 모니터용) 탭 -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="hidden space-y-4">
+      <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <h2 class="font-extrabold text-lg sm:text-xl">실시간 설비 일상점검 현황판</h2>
+          </div>
+          <p id="dashSubtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="date" id="dashDate" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+          <select id="dashShift" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">
+            <option value="1조">1조</option>
+            <option value="2조">2조</option>
+          </select>
+          <button onclick="toggleTvMode()" id="tvModeBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">
+            🖥️ TV 전체화면
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI 요약 카드 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-bold text-slate-500">전체 대상 설비</p>
+          <p id="kpiTotal" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</p>
+          <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+            <div id="kpiRateBar" class="bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div>
+          </div>
+          <p id="kpiRateText" class="text-[11px] font-bold text-blue-600 mt-1">점검률 0%</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm">
+          <p class="text-xs font-bold text-emerald-700">점검 완료 (정상)</p>
+          <p id="kpiOk" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-1">정상 판정 완료 설비</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-amber-200 shadow-sm">
+          <p class="text-xs font-bold text-amber-700">미점검 설비</p>
+          <p id="kpiPending" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-1">시업 점검 대기 중</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-red-200 shadow-sm">
+          <p class="text-xs font-bold text-red-700">이상(불량) / 미조치</p>
+          <p id="kpiNg" class="text-2xl sm:text-3xl font-black text-red-600 mt-1">0</p>
+          <p id="kpiOpenAction" class="text-[11px] font-bold text-red-500 mt-1">미조치 건수: 0건</p>
+        </div>
+      </div>
+
+      <!-- 설비별 실시간 타일 그리드 -->
+      <div id="dashEquipGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. 점검 이력 · 불량 조치 · 수치 추이 탭 -->
+    <!-- ===================================================================== -->
     <section id="view-history" class="hidden space-y-4">
-      <!-- 필터 및 엑셀 출력 바 -->
+      <!-- 필터 및 출력 바 -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-4 space-y-3">
         <div class="flex flex-wrap items-end gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">조회 년월</label>
-            <input type="month" id="historyMonth" onchange="renderHistory()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold" />
+            <input type="month" id="historyMonth" onchange="renderHistory(); renderTrendChart();" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold" />
           </div>
-          <div class="flex-1 min-w-[150px]">
+          <div class="flex-1 min-w-[140px]">
             <label class="block text-xs font-bold text-slate-500 mb-1">설비 필터</label>
-            <select id="historyEquipFilter" onchange="renderHistory()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
+            <select id="historyEquipFilter" onchange="renderHistory(); populateTrendItemFilter();" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
               <option value="ALL">전체 설비</option>
             </select>
           </div>
@@ -215,13 +327,36 @@
             <select id="historyStatusFilter" onchange="renderHistory()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
               <option value="ALL">전체</option>
               <option value="NG">불량(×) 발생만</option>
+              <option value="OPEN_NG">미조치 불량만</option>
               <option value="UNCONFIRMED">미승인만</option>
             </select>
           </div>
-          <div class="flex gap-2 ml-auto">
-            <button onclick="exportMonthlyExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-1.5">
-              📥 월간 체크시트 엑셀 출력
+          <div class="flex flex-wrap gap-2 ml-auto">
+            <button onclick="exportMonthlyExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-lg shadow-sm">
+              📥 월간 엑셀 출력
             </button>
+            <button onclick="printMonthlyNgReport()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-lg shadow-sm">
+              🖨️ 불량 사진 보고서 (PDF)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ★ 수치 항목 추이(Trend) 그래프 카드 -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base text-slate-900">📈 수치 항목 추이(Trend) 분석</h3>
+            <p class="text-xs text-slate-500">에어압력 등 수치 기입 항목의 월간 변화와 규격 상·하한선을 확인합니다.</p>
+          </div>
+          <select id="trendItemSelect" onchange="renderTrendChart()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold bg-slate-50 max-w-xs">
+            <option value="">수치 항목 선택</option>
+          </select>
+        </div>
+        <div id="trendChartWrap" class="h-56 relative">
+          <canvas id="trendChartCanvas"></canvas>
+          <div id="trendEmptyMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs font-semibold text-slate-400">
+            선택한 기간/항목의 수치 점검 데이터가 없습니다.
           </div>
         </div>
       </div>
@@ -230,21 +365,32 @@
       <div id="historyList" class="space-y-3"></div>
     </section>
 
-    <!-- ===================== 3. 관리자 탭 ===================== -->
+    <!-- ===================================================================== -->
+    <!-- 4. 관리자 탭 -->
+    <!-- ===================================================================== -->
     <section id="view-admin" class="hidden space-y-4">
-      <!-- 관리자 상단 도구 바 -->
+      <!-- 상단 도구 바 -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-extrabold text-base sm:text-lg text-slate-900">⚙️ 체크시트 마스터 & 설비 사진 관리</h2>
-            <p class="text-xs text-slate-500">현장 엑셀(.xls/.xlsx)을 그대로 업로드하거나 웹에서 직접 수정·사진 부위 표시를 할 수 있습니다.</p>
+            <h2 class="font-extrabold text-base sm:text-lg text-slate-900">⚙️ 관리자 센터 (엑셀 · 사진 · QR · 알림 · 구분)</h2>
+            <p class="text-xs text-slate-500">현장 엑셀(.xls/.xlsx) 업로드, 설비 사진 핀 표시, 설비별 QR 인쇄, Teams 알림 및 공장/라인/차종을 관리합니다.</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="downloadStandardTemplate()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
-              📄 표준 엑셀 양식 받기
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="openScopeManagerModal()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">
+              🏭 공장/라인/차종 관리
             </button>
-            <button onclick="changeAdminPassword()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
-              🔑 비밀번호 변경
+            <button onclick="openTeamsModal()" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-bold">
+              🔔 Teams 알림 설정
+            </button>
+            <button onclick="openBulkQrModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+              🖨️ 전체 QR 일괄 인쇄
+            </button>
+            <button onclick="downloadStandardTemplate()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+              📄 표준 양식
+            </button>
+            <button onclick="changeAdminPassword()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+              🔑 비번변경
             </button>
           </div>
         </div>
@@ -253,7 +399,7 @@
         <div class="border-2 border-dashed border-blue-300 bg-blue-50/50 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div class="text-center sm:text-left">
             <p class="font-bold text-sm text-blue-900">📤 엑셀 체크시트 업로드 (.xls / .xlsx)</p>
-            <p class="text-xs text-blue-700 mt-0.5">SW FEM 일상점검표(다중 시트 포함) 및 표준 양식을 자동 인식해 설비별로 등록합니다.</p>
+            <p class="text-xs text-blue-700 mt-0.5">SW FEM 일상점검표(다중 시트 포함) 및 표준 양식을 자동 인식해 현재 선택된 공장·라인·차종으로 등록합니다.</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-4 py-2.5 rounded-lg shadow">
@@ -261,13 +407,13 @@
               <input type="file" id="excelUploadInput" accept=".xls,.xlsx" onchange="handleExcelUpload(event)" class="hidden" />
             </label>
             <button onclick="addNewEquipmentManual()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm px-3.5 py-2.5 rounded-lg">
-              + 수동 설비 추가
+              + 수동 추가
             </button>
           </div>
         </div>
       </div>
 
-      <!-- 관리자 2단 레이아웃: 왼쪽 설비 목록 / 오른쪽 편집기 -->
+      <!-- 관리자 2단 레이아웃 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <!-- 설비 목록 -->
         <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-3 space-y-2 h-fit">
@@ -275,7 +421,7 @@
             <h3 class="font-extrabold text-sm text-slate-700">등록 설비 목록</h3>
             <button onclick="loadSampleSWFEM()" class="text-[11px] font-bold text-blue-600 hover:underline">SW FEM 샘플 추가</button>
           </div>
-          <div id="adminEquipList" class="space-y-1.5 max-h-[520px] overflow-y-auto"></div>
+          <div id="adminEquipList" class="space-y-1.5 max-h-[560px] overflow-y-auto"></div>
         </div>
 
         <!-- 선택 설비 상세 편집 -->
@@ -285,43 +431,52 @@
           </div>
 
           <div id="adminEditorArea" class="hidden space-y-4">
-            <!-- 설비 기본 정보 -->
+            <!-- 1. 설비 기본 정보 -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-extrabold text-sm text-slate-800">1. 설비 기본 정보</h3>
-                <div class="flex gap-2">
-                  <button onclick="deleteCurrentEquipment()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">설비 삭제</button>
+                <div class="flex gap-1.5">
+                  <button onclick="openSingleQrModal(adminDraftEquip.id)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">📱 QR코드</button>
+                  <button onclick="deleteCurrentEquipment()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">삭제</button>
                   <button onclick="saveAdminEquipment()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">💾 변경사항 저장</button>
                 </div>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div class="col-span-2">
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                <div class="col-span-2 sm:col-span-3">
                   <label class="block text-[11px] font-bold text-slate-500 mb-1">설비명 / 공정명</label>
                   <input type="text" id="editEquipName" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold" />
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">부서명</label>
-                  <input type="text" id="editEquipDept" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">점검시기</label>
-                  <input type="text" id="editEquipTiming" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
-                </div>
-                <div class="col-span-2">
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">차종</label>
-                  <input type="text" id="editEquipCar" placeholder="예: SW FEM" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
-                </div>
-                <div class="col-span-2">
+                <div class="col-span-2 sm:col-span-3">
                   <label class="block text-[11px] font-bold text-slate-500 mb-1">양식 구분</label>
                   <select id="editEquipType" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white">
                     <option value="daily">일상점검표 (1회/SHIFT)</option>
                     <option value="shipping">출하검사 체크시트</option>
                   </select>
                 </div>
+                <div class="col-span-1 sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">공장</label>
+                  <select id="editEquipPlant" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"></select>
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">라인</label>
+                  <select id="editEquipLine" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"></select>
+                </div>
+                <div class="col-span-2 sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">차종</label>
+                  <select id="editEquipCar" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"></select>
+                </div>
+                <div class="col-span-1 sm:col-span-3">
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">부서명</label>
+                  <input type="text" id="editEquipDept" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                </div>
+                <div class="col-span-1 sm:col-span-3">
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">점검시기</label>
+                  <input type="text" id="editEquipTiming" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                </div>
               </div>
             </div>
 
-            <!-- 설비 사진 & 점검 부위 핀 편집 -->
+            <!-- 2. 설비 사진 & 점검 부위 핀 편집 -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -339,10 +494,8 @@
                 </div>
               </div>
 
-              <!-- 핀 찍을 항목 선택 바 -->
               <div id="pinItemSelector" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-200"></div>
 
-              <!-- 사진 캔버스 -->
               <div id="adminPhotoDrop" class="bg-slate-100 rounded-xl p-3 flex justify-center items-center min-h-[160px]">
                 <div id="adminNoPhotoMsg" class="text-center text-slate-400 text-xs font-semibold py-6">
                   등록된 설비 사진이 없습니다. 우측 상단 [📷 설비 사진 업로드] 버튼을 눌러 등록하세요.
@@ -354,7 +507,7 @@
               </div>
             </div>
 
-            <!-- 점검 항목 편집 -->
+            <!-- 3. 점검 항목 편집 -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
               <div class="flex items-center justify-between">
                 <h3 class="font-extrabold text-sm text-slate-800">3. 점검 항목 편집 (<span id="editItemCount">0</span>개)</h3>
@@ -375,67 +528,219 @@
     </section>
   </main>
 
-  <!-- ===================== 모달: Firebase 동기화 설정 ===================== -->
+  <!-- ===================== 모달 1: Firebase 동기화 설정 ===================== -->
   <div id="syncModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base text-slate-900">☁️ 다중 기기(폰/PC) 실시간 공유 설정</h3>
-        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+        <button onclick="closeModal('syncModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
       </div>
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 space-y-1">
-        <p class="font-bold">💡 여러 대의 폰과 PC에서 실시간으로 체크시트와 점검 이력을 공유하려면 Firebase Firestore를 연결하세요.</p>
-        <p>1. Firebase 콘솔 → 프로젝트 설정 → 웹 앱의 <code class="bg-blue-100 px-1 rounded">firebaseConfig</code> 객체 전체를 복사해 아래에 붙여넣으세요.</p>
-        <p>2. 모든 작업자 폰에서 설정 없이 바로 쓰게 하려면, <code class="bg-blue-100 px-1 rounded">index.html</code> 파일 상단의 <code class="bg-blue-100 px-1 rounded">DEFAULT_FIREBASE_CONFIG</code>에 붙여넣어 GitHub/Vercel에 올리면 됩니다.</p>
+        <p class="font-bold">💡 여러 대의 폰과 PC에서 실시간 공유하려면 Firebase Firestore를 연결하세요.</p>
+        <p>1. Firebase 콘솔의 <code class="bg-blue-100 px-1 rounded">firebaseConfig</code> 객체 전체를 복사해 아래에 붙여넣으세요.</p>
+        <p>2. 전 현장 폰에서 설정 없이 바로 열리게 하려면 <code class="bg-blue-100 px-1 rounded">index.html</code> 상단의 <code class="bg-blue-100 px-1 rounded">DEFAULT_FIREBASE_CONFIG</code>에 붙여넣어 배포하세요.</p>
       </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Firebase Config 붙여넣기 (JS 코드 또는 JSON)</label>
-        <textarea id="firebaseConfigInput" rows="7" placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-project.firebaseapp.com",
-  "projectId": "your-project",
-  "storageBucket": "your-project.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:..."
-}' class="w-full font-mono text-xs border border-slate-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-      </div>
+      <textarea id="firebaseConfigInput" rows="7" placeholder='{"apiKey":"...", "projectId":"...", ...}' class="w-full font-mono text-xs border border-slate-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
       <div class="flex flex-wrap gap-2 justify-between items-center pt-1">
         <div class="flex gap-2">
-          <button onclick="disconnectFirebase()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">로컬 모드로 전환</button>
-          <button onclick="pushLocalToCloud()" id="pushCloudBtn" class="hidden px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold">로컬 데이터 클라우드 업로드</button>
+          <button onclick="disconnectFirebase()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">로컬 모드</button>
+          <button onclick="pushLocalToCloud()" id="pushCloudBtn" class="hidden px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold">로컬→클라우드 업로드</button>
         </div>
-        <button onclick="connectFirebaseFromInput()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">
-          연결 및 저장
-        </button>
+        <button onclick="connectFirebaseFromInput()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">연결 및 저장</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================== 모달: 엑셀 업로드 미리보기 ===================== -->
+  <!-- ===================== 모달 2: 확인자 승인 (전자서명 포함) ===================== -->
+  <div id="approveModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">✍️ 확인자 승인 및 전자서명</h3>
+        <button onclick="closeModal('approveModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">확인자 성명</label>
+        <input type="text" id="approveNameInput" placeholder="조·반장 / 관리자 성명" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+      </div>
+      <div class="space-y-1">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-600">확인자 서명</label>
+          <button type="button" onclick="clearSignature('confirmerSigCanvas')" class="text-xs font-bold text-slate-500 hover:text-red-600">지우기</button>
+        </div>
+        <div class="border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white">
+          <canvas id="confirmerSigCanvas" width="380" height="120" class="sig-canvas w-full h-[120px] block"></canvas>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('approveModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
+        <button onclick="submitApproval()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold">승인 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달 3: 불량 조치(Before/After) 관리 ===================== -->
+  <div id="actionModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">🔧 불량 조치(Before / After) 관리</h3>
+        <button onclick="closeModal('actionModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <div id="actionTargetInfo" class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-900"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">조치 상태</label>
+          <select id="actionStatusInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold bg-white">
+            <option value="OPEN">🔴 미조치</option>
+            <option value="IN_PROGRESS">🟡 조치 중</option>
+            <option value="DONE">🟢 조치 완료</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">조치자 (공무/담당자)</label>
+          <input type="text" id="actionByInput" placeholder="담당자 성명" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">조치 내용</label>
+        <textarea id="actionNoteInput" rows="3" placeholder="수리/교체/조정 등 조치 결과를 입력하세요." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-500">📷 조치 후(After) 사진 첨부</label>
+        <div class="flex items-center gap-3">
+          <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+            사진 촬영 / 선택
+            <input type="file" accept="image/*" capture="environment" onchange="handleAfterPhotoUpload(event)" class="hidden" />
+          </label>
+          <div id="afterPhotoPreviewWrap" class="flex items-center gap-2"></div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('actionModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
+        <button onclick="saveActionUpdate()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold">조치 내용 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달 4: 공장 / 라인 / 차종 마스터 관리 ===================== -->
+  <div id="scopeModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">🏭 공장 · 라인 · 차종 마스터 관리</h3>
+        <button onclick="closeModal('scopeModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- 공장 -->
+        <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+          <h4 class="font-extrabold text-xs text-slate-700">공장 목록</h4>
+          <div class="flex gap-1">
+            <input type="text" id="newPlantInput" placeholder="예: 화성공장" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1 text-xs" />
+            <button onclick="addScopeOption('plants', 'newPlantInput')" class="px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-bold">추가</button>
+          </div>
+          <div id="scopePlantsList" class="space-y-1"></div>
+        </div>
+        <!-- 라인 -->
+        <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+          <h4 class="font-extrabold text-xs text-slate-700">라인 목록</h4>
+          <div class="flex gap-1">
+            <input type="text" id="newLineInput" placeholder="예: FEM" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1 text-xs" />
+            <button onclick="addScopeOption('lines', 'newLineInput')" class="px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-bold">추가</button>
+          </div>
+          <div id="scopeLinesList" class="space-y-1"></div>
+        </div>
+        <!-- 차종 -->
+        <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+          <h4 class="font-extrabold text-xs text-slate-700">차종 목록</h4>
+          <div class="flex gap-1">
+            <input type="text" id="newCarInput" placeholder="예: SW, ME" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1 text-xs" />
+            <button onclick="addScopeOption('cars', 'newCarInput')" class="px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-bold">추가</button>
+          </div>
+          <div id="scopeCarsList" class="space-y-1"></div>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('scopeModal')" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달 5: Microsoft Teams 알림 설정 ===================== -->
+  <div id="teamsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">🔔 불량 발생 시 Teams 자동 알림 설정</h3>
+        <button onclick="closeModal('teamsModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">Power Automate의 Teams Webhook URL을 등록해 두면, 작업자가 불량(×) 항목을 저장하는 즉시 지정된 Teams 채널로 알림 카드가 전송됩니다.</p>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Webhook URL</label>
+        <input type="url" id="teamsWebhookInput" placeholder="https://prod-xx.koreacentral.logic.azure.com:443/workflows/..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono" />
+      </div>
+      <div class="flex justify-between items-center pt-1">
+        <button onclick="testTeamsWebhook()" class="px-3 py-2 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold">테스트 발송</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('teamsModal')" class="px-3 py-2 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">취소</button>
+          <button onclick="saveTeamsWebhook()" class="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달 6: QR코드 보기 / 인쇄 ===================== -->
+  <div id="qrModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="qrModalTitle" class="font-extrabold text-base text-slate-900">📱 설비 QR코드</h3>
+        <button onclick="closeModal('qrModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">스마트폰 카메라로 스캔하면 해당 설비 점검 화면으로 즉시 이동합니다. (GitHub/Vercel 등 웹 주소로 배포된 상태에서 출력하세요)</p>
+      <div id="qrCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('qrModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">닫기</button>
+        <button onclick="printQrCards()" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-extrabold">🖨️ QR 스티커 인쇄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달 7: 엑셀 업로드 미리보기 ===================== -->
   <div id="excelPreviewModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base text-slate-900">📂 엑셀 파싱 결과 확인</h3>
-        <button onclick="closeExcelPreview()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+        <button onclick="closeModal('excelPreviewModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 bg-blue-50 p-3 rounded-xl border border-blue-200">
+        <div>
+          <label class="block text-[11px] font-bold text-blue-900 mb-1">등록 공장</label>
+          <select id="importPlantSel" class="w-full border border-blue-300 rounded px-2 py-1 text-xs font-bold bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-blue-900 mb-1">등록 라인</label>
+          <select id="importLineSel" class="w-full border border-blue-300 rounded px-2 py-1 text-xs font-bold bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-blue-900 mb-1">등록 차종</label>
+          <select id="importCarSel" class="w-full border border-blue-300 rounded px-2 py-1 text-xs font-bold bg-white"></select>
+        </div>
       </div>
       <div id="excelPreviewList" class="space-y-2"></div>
       <div class="bg-slate-50 rounded-lg p-3 text-xs text-slate-600">
         <label class="flex items-center gap-2 font-bold cursor-pointer">
           <input type="checkbox" id="excelOverwriteSameName" checked class="w-4 h-4 accent-blue-600" />
-          같은 이름의 설비가 이미 있으면 항목을 최신 엑셀 기준으로 업데이트 (기존 설비 사진·핀은 유지 시도)
+          같은 공장·라인·차종·설비명이 있으면 항목을 업데이트 (기존 설비 사진·핀 유지)
         </label>
       </div>
       <div class="flex justify-end gap-2">
-        <button onclick="closeExcelPreview()" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
+        <button onclick="closeModal('excelPreviewModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
         <button onclick="confirmExcelImport()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold">등록 실행</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================== 모달: 이미지 확대 보기 ===================== -->
+  <!-- ===================== 모달 8: 이미지 확대 보기 ===================== -->
   <div id="imageModal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
     <div class="max-w-4xl max-h-[90vh] flex flex-col items-center gap-2" onclick="event.stopPropagation()">
       <img id="imageModalSrc" src="" class="max-w-full max-h-[80vh] rounded-lg shadow-2xl object-contain" />
-      <p id="imageModalCaption" class="text-white text-sm font-semibold"></p>
+      <p id="imageModalCaption" class="text-white text-sm font-semibold text-center"></p>
       <button onclick="document.getElementById('imageModal').classList.add('hidden')" class="px-4 py-1.5 bg-white/20 hover:bg-white/30 text-white rounded-full text-xs font-bold">닫기</button>
     </div>
   </div>
@@ -449,19 +754,9 @@
 // 아래 null 대신 Firebase 콘솔의 firebaseConfig 객체를 붙여넣고 저장하세요.
 // =========================================================================
 const DEFAULT_FIREBASE_CONFIG = null;
-/* 예시:
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSy...",
-  authDomain: "your-app.firebaseapp.com",
-  projectId: "your-app",
-  storageBucket: "your-app.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:..."
-};
-*/
 
 // =========================================================================
-// 전역 상태
+// 전역 상태 & 마스터
 // =========================================================================
 let db = null;
 let isCloud = false;
@@ -470,12 +765,21 @@ let unsubRecords = null;
 
 let equipments = [];
 let records = [];
-let adminPassword = localStorage.getItem('cs_admin_pw') || '0000';
+
+let appSettings = {
+  adminPw: localStorage.getItem('cs_admin_pw') || '0000',
+  teamsWebhook: localStorage.getItem('cs_teams_webhook') || '',
+  plants: ['화성공장', '울산공장', '서산공장', '전주공장'],
+  lines: ['FEM', 'PEM', 'AAF', '캐리어'],
+  cars: ['SW', 'ME', 'NX4', '공용']
+};
+
 let adminUnlocked = false;
+let pendingQrEquipId = null;
 
 // 현장 점검 상태
 let activeInspectEquipId = null;
-let draftResults = {}; // itemId -> { value, status, note, ngPhoto }
+let draftResults = {};
 let activePinItemId = null;
 let inspectPhotoVisible = true;
 
@@ -485,23 +789,44 @@ let adminDraftEquip = null;
 let adminPinTargetItemId = null;
 let pendingExcelEquips = [];
 
+// 승인 / 조치 모달 상태
+let approvingRecordId = null;
+let actionTarget = { recId: null, itemId: null, afterPhoto: null };
+
+// 전자서명 상태
+const sigPads = {};
+
+// Chart.js 인스턴스
+let trendChartInstance = null;
+
 // =========================================================================
 // 초기화
 // =========================================================================
 window.addEventListener('DOMContentLoaded', () => {
   const today = getTodayStr();
   document.getElementById('inspectDate').value = today;
+  document.getElementById('dashDate').value = today;
   document.getElementById('historyMonth').value = today.slice(0, 7);
   document.getElementById('workerName').value = localStorage.getItem('cs_last_worker') || '';
 
-  // 시간대 기준 1조/2조 자동 기본값 (15:30 이후 2조)
   const hr = new Date().getHours();
-  if (hr >= 15) document.getElementById('inspectShift').value = '2조';
+  if (hr >= 15) {
+    document.getElementById('inspectShift').value = '2조';
+    document.getElementById('dashShift').value = '2조';
+  }
 
-  // 로컬 데이터 우선 로드
+  // URL 파라미터 (QR 직행용)
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('eq')) pendingQrEquipId = params.get('eq');
+
+  // 전자서명 캔버스 바인딩
+  initSignaturePad('workerSigCanvas');
+  initSignaturePad('confirmerSigCanvas');
+
   loadLocalData();
+  populateScopeDropdowns();
 
-  // Firebase 설정 확인 (하드코딩 우선 -> 로컬스토리지)
+  // Firebase 설정 로드
   let cfg = DEFAULT_FIREBASE_CONFIG;
   if (!cfg) {
     try {
@@ -515,19 +840,21 @@ window.addEventListener('DOMContentLoaded', () => {
   } else {
     updateSyncUI(false);
     renderAll();
+    tryOpenQrEquip();
   }
 });
 
 function getTodayStr() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function uid(prefix = 'id') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
 }
 
 function showToast(msg) {
@@ -535,7 +862,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
 // =========================================================================
@@ -545,6 +872,8 @@ function loadLocalData() {
   try {
     equipments = JSON.parse(localStorage.getItem('cs_equipments') || '[]');
     records = JSON.parse(localStorage.getItem('cs_records') || '[]');
+    const savedSet = JSON.parse(localStorage.getItem('cs_app_settings') || 'null');
+    if (savedSet) appSettings = { ...appSettings, ...savedSet };
   } catch (e) {
     equipments = [];
     records = [];
@@ -555,8 +884,16 @@ function saveLocalData() {
   try {
     localStorage.setItem('cs_equipments', JSON.stringify(equipments));
     localStorage.setItem('cs_records', JSON.stringify(records));
+    localStorage.setItem('cs_app_settings', JSON.stringify(appSettings));
   } catch (e) {
-    showToast('⚠️ 브라우저 저장 공간이 부족합니다. Firebase 연결을 권장합니다.');
+    showToast('⚠️ 브라우저 용량 한계 도달. Firebase 연결을 권장합니다.');
+  }
+}
+
+async function persistSettings() {
+  saveLocalData();
+  if (isCloud && db) {
+    await db.collection('cs_settings').doc('main').set(appSettings, { merge: true });
   }
 }
 
@@ -570,15 +907,14 @@ function initFirebase(config, showSuccessToast = true) {
     isCloud = true;
     updateSyncUI(true);
 
-    // 설정(비밀번호) 구독
     db.collection('cs_settings').doc('main').onSnapshot(doc => {
-      if (doc.exists && doc.data().adminPw) {
-        adminPassword = doc.data().adminPw;
-        localStorage.setItem('cs_admin_pw', adminPassword);
+      if (doc.exists) {
+        appSettings = { ...appSettings, ...doc.data() };
+        saveLocalData();
+        populateScopeDropdowns();
       }
     }, () => {});
 
-    // 설비 마스터 실시간 구독
     if (unsubEquips) unsubEquips();
     unsubEquips = db.collection('cs_equipments').onSnapshot(snap => {
       const list = [];
@@ -587,12 +923,12 @@ function initFirebase(config, showSuccessToast = true) {
       equipments = list;
       saveLocalData();
       renderAll();
+      tryOpenQrEquip();
     }, err => {
       console.error('Firestore equips error:', err);
-      showToast('⚠️ Firestore 읽기 권한을 확인해주세요 (규칙 설정 필요).');
+      showToast('⚠️ Firestore 읽기 권한을 확인해주세요.');
     });
 
-    // 점검 이력 실시간 구독
     if (unsubRecords) unsubRecords();
     unsubRecords = db.collection('cs_records').onSnapshot(snap => {
       const list = [];
@@ -601,32 +937,35 @@ function initFirebase(config, showSuccessToast = true) {
       records = list;
       saveLocalData();
       renderAll();
-    }, err => {
-      console.error('Firestore records error:', err);
-    });
+    }, err => console.error('Firestore records error:', err));
 
     if (showSuccessToast) showToast('☁️ Firebase 실시간 공유 연결 완료!');
   } catch (e) {
     console.error(e);
     isCloud = false;
     updateSyncUI(false);
-    showToast('❌ Firebase 연결 실패: 설정값을 확인하세요.');
+    showToast('❌ Firebase 연결 실패');
+  }
+}
+
+function tryOpenQrEquip() {
+  if (!pendingQrEquipId) return;
+  const eq = equipments.find(e => e.id === pendingQrEquipId);
+  if (eq) {
+    pendingQrEquipId = null;
+    if (eq.plant && appSettings.plants.includes(eq.plant)) document.getElementById('filterPlant').value = eq.plant;
+    if (eq.line && appSettings.lines.includes(eq.line)) document.getElementById('filterLine').value = eq.line;
+    if (eq.carModel && appSettings.cars.includes(eq.carModel)) document.getElementById('filterCar').value = eq.carModel;
+    switchTab('inspect');
+    openInspectForm(eq.id);
+    showToast(`📱 QR 스캔 완료: ${eq.name}`);
   }
 }
 
 function updateSyncUI(connected) {
-  const dot = document.getElementById('syncDot');
-  const label = document.getElementById('syncLabel');
-  const pushBtn = document.getElementById('pushCloudBtn');
-  if (connected) {
-    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-    label.textContent = '실시간 공유 중';
-    pushBtn.classList.remove('hidden');
-  } else {
-    dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-    label.textContent = '로컬 모드';
-    pushBtn.classList.add('hidden');
-  }
+  document.getElementById('syncDot').className = connected ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse' : 'w-2 h-2 rounded-full bg-amber-400';
+  document.getElementById('syncLabel').textContent = connected ? '실시간 공유 중' : '로컬 모드';
+  document.getElementById('pushCloudBtn').classList.toggle('hidden', !connected);
 }
 
 async function persistEquipment(eq) {
@@ -635,18 +974,13 @@ async function persistEquipment(eq) {
   else equipments.push(eq);
   equipments.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   saveLocalData();
-
-  if (isCloud && db) {
-    await db.collection('cs_equipments').doc(eq.id).set(eq);
-  }
+  if (isCloud && db) await db.collection('cs_equipments').doc(eq.id).set(eq);
 }
 
 async function removeEquipmentFromStore(eqId) {
   equipments = equipments.filter(e => e.id !== eqId);
   saveLocalData();
-  if (isCloud && db) {
-    await db.collection('cs_equipments').doc(eqId).delete();
-  }
+  if (isCloud && db) await db.collection('cs_equipments').doc(eqId).delete();
 }
 
 async function persistRecord(rec) {
@@ -654,44 +988,195 @@ async function persistRecord(rec) {
   if (idx >= 0) records[idx] = rec;
   else records.unshift(rec);
   saveLocalData();
-
-  if (isCloud && db) {
-    await db.collection('cs_records').doc(rec.id).set(rec);
-  }
+  if (isCloud && db) await db.collection('cs_records').doc(rec.id).set(rec);
 }
 
 async function removeRecordFromStore(recId) {
   records = records.filter(r => r.id !== recId);
   saveLocalData();
-  if (isCloud && db) {
-    await db.collection('cs_records').doc(recId).delete();
-  }
+  if (isCloud && db) await db.collection('cs_records').doc(recId).delete();
 }
 
 // =========================================================================
-// Sync 모달 제어
+// 공장 / 라인 / 차종 스코프 필터 & 관리
+// =========================================================================
+function populateScopeDropdowns() {
+  const fill = (id, list, includeAll = true, currentVal = null) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = currentVal !== null ? currentVal : el.value;
+    el.innerHTML = (includeAll ? `<option value="ALL">전체</option>` : '') +
+      list.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+    if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+  };
+
+  fill('filterPlant', appSettings.plants, true);
+  fill('filterLine', appSettings.lines, true);
+  fill('filterCar', appSettings.cars, true);
+
+  fill('editEquipPlant', appSettings.plants, false, adminDraftEquip?.plant);
+  fill('editEquipLine', appSettings.lines, false, adminDraftEquip?.line);
+  fill('editEquipCar', appSettings.cars, false, adminDraftEquip?.carModel);
+
+  fill('importPlantSel', appSettings.plants, false);
+  fill('importLineSel', appSettings.lines, false);
+  fill('importCarSel', appSettings.cars, false);
+}
+
+function getScopedEquipments() {
+  const p = document.getElementById('filterPlant').value;
+  const l = document.getElementById('filterLine').value;
+  const c = document.getElementById('filterCar').value;
+  return equipments.filter(eq => {
+    if (p !== 'ALL' && (eq.plant || '화성공장') !== p) return false;
+    if (l !== 'ALL' && (eq.line || 'FEM') !== l) return false;
+    if (c !== 'ALL' && (eq.carModel || 'SW') !== c) return false;
+    return true;
+  });
+}
+
+function onScopeFilterChange() {
+  renderAll();
+}
+
+function resetScopeFilters() {
+  document.getElementById('filterPlant').value = 'ALL';
+  document.getElementById('filterLine').value = 'ALL';
+  document.getElementById('filterCar').value = 'ALL';
+  renderAll();
+}
+
+function openScopeManagerModal() {
+  renderScopeManagerLists();
+  document.getElementById('scopeModal').classList.remove('hidden');
+}
+
+function renderScopeManagerLists() {
+  const renderList = (key, elId) => {
+    const el = document.getElementById(elId);
+    el.innerHTML = appSettings[key].map((v, idx) => `
+      <div class="flex items-center justify-between bg-slate-50 px-2 py-1 rounded text-xs">
+        <span class="font-bold text-slate-700">${escapeHtml(v)}</span>
+        <button onclick="removeScopeOption('${key}', ${idx})" class="text-red-500 hover:text-red-700 font-bold">✕</button>
+      </div>
+    `).join('');
+  };
+  renderList('plants', 'scopePlantsList');
+  renderList('lines', 'scopeLinesList');
+  renderList('cars', 'scopeCarsList');
+}
+
+async function addScopeOption(key, inputId) {
+  const val = document.getElementById(inputId).value.trim();
+  if (!val) return;
+  if (!appSettings[key].includes(val)) {
+    appSettings[key].push(val);
+    await persistSettings();
+    populateScopeDropdowns();
+    renderScopeManagerLists();
+    showToast(`✓ "${val}" 항목이 추가되었습니다.`);
+  }
+  document.getElementById(inputId).value = '';
+}
+
+async function removeScopeOption(key, idx) {
+  if (appSettings[key].length <= 1) {
+    alert('최소 1개 이상은 유지해야 합니다.');
+    return;
+  }
+  appSettings[key].splice(idx, 1);
+  await persistSettings();
+  populateScopeDropdowns();
+  renderScopeManagerLists();
+}
+
+// =========================================================================
+// 전자서명 (Canvas) 유틸
+// =========================================================================
+function initSignaturePad(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0f172a';
+
+  let drawing = false;
+  let hasStroke = false;
+
+  const getPos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  };
+
+  const start = (e) => {
+    e.preventDefault();
+    drawing = true;
+    hasStroke = true;
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+  };
+  const move = (e) => {
+    if (!drawing) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+  };
+  const end = () => { drawing = false; };
+
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, { passive: false });
+  canvas.addEventListener('touchmove', move, { passive: false });
+  canvas.addEventListener('touchend', end);
+
+  sigPads[canvasId] = {
+    clear: () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasStroke = false;
+    },
+    isEmpty: () => !hasStroke,
+    toDataURL: () => hasStroke ? canvas.toDataURL('image/png') : null,
+    loadDataURL: (dataUrl) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasStroke = false;
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        hasStroke = true;
+      };
+      img.src = dataUrl;
+    }
+  };
+}
+
+function clearSignature(canvasId) {
+  sigPads[canvasId]?.clear();
+}
+
+// =========================================================================
+// Sync & Teams 모달
 // =========================================================================
 function openSyncModal() {
   const saved = localStorage.getItem('cs_firebase_config');
-  if (saved) {
-    document.getElementById('firebaseConfigInput').value = saved;
-  } else if (DEFAULT_FIREBASE_CONFIG) {
-    document.getElementById('firebaseConfigInput').value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-  }
+  if (saved) document.getElementById('firebaseConfigInput').value = saved;
+  else if (DEFAULT_FIREBASE_CONFIG) document.getElementById('firebaseConfigInput').value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
   document.getElementById('syncModal').classList.remove('hidden');
-}
-
-function closeSyncModal() {
-  document.getElementById('syncModal').classList.add('hidden');
 }
 
 function parseFirebaseConfigText(raw) {
   const text = raw.trim();
-  // 1) 순수 JSON 시도
-  try {
-    return JSON.parse(text);
-  } catch (e) {}
-  // 2) JS 객체 리터럴 추출 시도 ({ ... })
+  try { return JSON.parse(text); } catch (e) {}
   const match = text.match(/\{[\s\S]*\}/);
   if (match) {
     const objStr = match[0]
@@ -706,18 +1191,13 @@ function parseFirebaseConfigText(raw) {
 
 function connectFirebaseFromInput() {
   const raw = document.getElementById('firebaseConfigInput').value;
-  if (!raw.trim()) {
-    showToast('설정값을 입력해주세요.');
-    return;
-  }
+  if (!raw.trim()) return;
   try {
     const cfg = parseFirebaseConfigText(raw);
-    if (!cfg.apiKey || !cfg.projectId) {
-      throw new Error('apiKey와 projectId가 필요합니다.');
-    }
+    if (!cfg.apiKey || !cfg.projectId) throw new Error('apiKey와 projectId가 필요합니다.');
     localStorage.setItem('cs_firebase_config', JSON.stringify(cfg, null, 2));
     initFirebase(cfg, true);
-    closeSyncModal();
+    closeModal('syncModal');
   } catch (e) {
     alert('설정 파싱 오류: ' + e.message);
   }
@@ -726,58 +1206,117 @@ function connectFirebaseFromInput() {
 function disconnectFirebase() {
   if (unsubEquips) unsubEquips();
   if (unsubRecords) unsubRecords();
-  db = null;
-  isCloud = false;
+  db = null; isCloud = false;
   localStorage.removeItem('cs_firebase_config');
   updateSyncUI(false);
   loadLocalData();
   renderAll();
-  closeSyncModal();
+  closeModal('syncModal');
   showToast('로컬 모드로 전환되었습니다.');
 }
 
 async function pushLocalToCloud() {
   if (!isCloud || !db) return;
-  if (!confirm(`현재 기기의 설비 ${equipments.length}대와 이력 ${records.length}건을 클라우드로 업로드할까요?`)) return;
+  if (!confirm(`설비 ${equipments.length}대, 이력 ${records.length}건을 클라우드로 업로드할까요?`)) return;
   try {
-    for (const eq of equipments) {
-      await db.collection('cs_equipments').doc(eq.id).set(eq);
-    }
-    for (const rec of records) {
-      await db.collection('cs_records').doc(rec.id).set(rec);
-    }
-    showToast('☁️ 클라우드 업로드가 완료되었습니다!');
+    await db.collection('cs_settings').doc('main').set(appSettings, { merge: true });
+    for (const eq of equipments) await db.collection('cs_equipments').doc(eq.id).set(eq);
+    for (const rec of records) await db.collection('cs_records').doc(rec.id).set(rec);
+    showToast('☁️ 클라우드 업로드 완료!');
   } catch (e) {
-    alert('업로드 중 오류: ' + e.message);
+    alert('업로드 오류: ' + e.message);
   }
+}
+
+function openTeamsModal() {
+  document.getElementById('teamsWebhookInput').value = appSettings.teamsWebhook || '';
+  document.getElementById('teamsModal').classList.remove('hidden');
+}
+
+async function saveTeamsWebhook() {
+  appSettings.teamsWebhook = document.getElementById('teamsWebhookInput').value.trim();
+  localStorage.setItem('cs_teams_webhook', appSettings.teamsWebhook);
+  await persistSettings();
+  closeModal('teamsModal');
+  showToast('🔔 Teams 알림 URL이 저장되었습니다.');
+}
+
+async function sendTeamsNotification(title, facts, summaryText) {
+  const url = appSettings.teamsWebhook;
+  if (!url) return false;
+  const payload = {
+    type: 'message',
+    attachments: [{
+      contentType: 'application/vnd.microsoft.card.adaptive',
+      content: {
+        $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+        type: 'AdaptiveCard',
+        version: '1.4',
+        body: [
+          { type: 'TextBlock', text: title, weight: 'Bolder', size: 'Medium', color: 'Attention', wrap: true },
+          { type: 'FactSet', facts: facts.map(f => ({ title: f.title, value: String(f.value) })) },
+          { type: 'TextBlock', text: summaryText, wrap: true, spacing: 'Medium' }
+        ]
+      }
+    }]
+  };
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return true;
+  } catch (e) {
+    try {
+      await fetch(url, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) });
+      return true;
+    } catch (e2) {
+      console.error('Teams webhook error:', e2);
+      return false;
+    }
+  }
+}
+
+async function testTeamsWebhook() {
+  const url = document.getElementById('teamsWebhookInput').value.trim();
+  if (!url) { alert('URL을 먼저 입력하세요.'); return; }
+  appSettings.teamsWebhook = url;
+  const ok = await sendTeamsNotification(
+    '🔔 [테스트] 설비 일상점검 Teams 알림 연동 확인',
+    [
+      { title: '구분', value: '연동 테스트' },
+      { title: '발송시각', value: new Date().toLocaleString('ko-KR') }
+    ],
+    '정상적으로 Teams 알림이 연결되었습니다. 앞으로 불량(×) 저장 시 자동 알림이 전송됩니다.'
+  );
+  showToast(ok ? '✅ 테스트 알림을 발송했습니다. Teams 채널을 확인하세요.' : '❌ 발송 실패: URL을 확인하세요.');
 }
 
 // =========================================================================
 // 탭 전환
 // =========================================================================
 function switchTab(tab) {
-  ['inspect', 'history', 'admin'].forEach(t => {
+  ['inspect', 'dashboard', 'history', 'admin'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`tab-${t}`);
     if (t === tab) {
-      btn.className = 'tab-btn flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-bold border-b-2 border-blue-400 text-white';
+      btn.className = 'tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-blue-400 text-white';
     } else {
-      btn.className = 'tab-btn flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white';
+      btn.className = 'tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white';
     }
   });
   if (tab === 'inspect') renderEquipGrid();
-  if (tab === 'history') { populateHistoryEquipFilter(); renderHistory(); }
+  if (tab === 'dashboard') renderDashboard();
+  if (tab === 'history') { populateHistoryEquipFilter(); renderHistory(); populateTrendItemFilter(); }
   if (tab === 'admin') renderAdminEquipList();
 }
 
 function requestAdminTab() {
-  if (adminUnlocked) {
-    switchTab('admin');
-    return;
-  }
+  if (adminUnlocked) { switchTab('admin'); return; }
   const pw = prompt('관리자 비밀번호를 입력하세요 (초기값: 0000)');
   if (pw === null) return;
-  if (pw === adminPassword) {
+  if (pw === appSettings.adminPw) {
     adminUnlocked = true;
     switchTab('admin');
   } else {
@@ -786,45 +1325,38 @@ function requestAdminTab() {
 }
 
 async function changeAdminPassword() {
-  const newPw = prompt('새 관리자 비밀번호를 입력하세요:', adminPassword);
+  const newPw = prompt('새 관리자 비밀번호를 입력하세요:', appSettings.adminPw);
   if (!newPw || !newPw.trim()) return;
-  adminPassword = newPw.trim();
-  localStorage.setItem('cs_admin_pw', adminPassword);
-  if (isCloud && db) {
-    await db.collection('cs_settings').doc('main').set({ adminPw: adminPassword }, { merge: true });
-  }
-  showToast('🔑 관리자 비밀번호가 변경되었습니다.');
+  appSettings.adminPw = newPw.trim();
+  localStorage.setItem('cs_admin_pw', appSettings.adminPw);
+  await persistSettings();
+  showToast('🔑 비밀번호가 변경되었습니다.');
 }
 
 function renderAll() {
   renderEquipGrid();
+  renderDashboard();
   populateHistoryEquipFilter();
   renderHistory();
+  populateTrendItemFilter();
   renderAdminEquipList();
 }
 
 // =========================================================================
-// 이미지 자동 리사이징 & 압축 유틸
+// 이미지 자동 리사이징 & 압축
 // =========================================================================
-function compressImageFile(file, maxWidth = 1200, quality = 0.72) {
+function compressImageFile(file, maxWidth = 1100, quality = 0.7) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = e => {
       const img = new Image();
       img.onload = () => {
-        let w = img.width;
-        let h = img.height;
-        if (w > maxWidth) {
-          h = Math.round(h * (maxWidth / w));
-          w = maxWidth;
-        }
+        let w = img.width, h = img.height;
+        if (w > maxWidth) { h = Math.round(h * (maxWidth / w)); w = maxWidth; }
         const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        resolve(dataUrl);
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -838,19 +1370,17 @@ function compressImageFile(file, maxWidth = 1200, quality = 0.72) {
 // 1. 현장 점검 로직
 // =========================================================================
 function onInspectFilterChange() {
-  if (activeInspectEquipId) {
-    openInspectForm(activeInspectEquipId);
-  } else {
-    renderEquipGrid();
-  }
+  if (activeInspectEquipId) openInspectForm(activeInspectEquipId);
+  else renderEquipGrid();
 }
 
 function renderEquipGrid() {
+  const list = getScopedEquipments();
   const grid = document.getElementById('equipGrid');
   const empty = document.getElementById('emptyEquipState');
-  document.getElementById('equipCountBadge').textContent = equipments.length;
+  document.getElementById('equipCountBadge').textContent = list.length;
 
-  if (!equipments.length) {
+  if (!list.length) {
     grid.innerHTML = '';
     empty.classList.remove('hidden');
     document.getElementById('todayProgressText').textContent = '';
@@ -862,9 +1392,8 @@ function renderEquipGrid() {
   const shift = document.getElementById('inspectShift').value;
 
   let doneCount = 0;
-  grid.innerHTML = equipments.map(eq => {
-    const recId = `${eq.id}_${date}_${shift}`;
-    const rec = records.find(r => r.id === recId);
+  grid.innerHTML = list.map(eq => {
+    const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
     if (rec) doneCount++;
 
     let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">미점검</span>`;
@@ -892,16 +1421,20 @@ function renderEquipGrid() {
             <h3 class="font-extrabold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(eq.name)}</h3>
             ${statusBadge}
           </div>
-          <p class="text-xs text-slate-500 mt-0.5">항목 ${(eq.items || []).length}개 · 부위표시 ${pinCount}개</p>
+          <div class="flex flex-wrap gap-1 mt-1">
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(eq.plant || '화성공장')}</span>
+            <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${escapeHtml(eq.line || 'FEM')}</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(eq.carModel || 'SW')}</span>
+          </div>
           <p class="text-[11px] text-slate-400 mt-1 truncate">
-            ${rec ? `점검자: ${escapeHtml(rec.worker || '-')} ${rec.confirmer ? '· 확인완료' : '· 미승인'}` : `${eq.type === 'shipping' ? '출하검사' : '일상점검'} · ${escapeHtml(eq.timing || '시업 시')}`}
+            항목 ${(eq.items || []).length}개 · 핀 ${pinCount}개 ${rec ? `· ${escapeHtml(rec.worker || '-')}` : ''}
           </p>
         </div>
       </div>
     `;
   }).join('');
 
-  document.getElementById('todayProgressText').textContent = `${date} (${shift}) 완료 ${doneCount}/${equipments.length}`;
+  document.getElementById('todayProgressText').textContent = `${date} (${shift}) 완료 ${doneCount}/${list.length}`;
 }
 
 function openInspectForm(eqId) {
@@ -917,25 +1450,26 @@ function openInspectForm(eqId) {
   const recId = `${eq.id}_${date}_${shift}`;
   const existing = records.find(r => r.id === recId);
 
-  // 기존 기록이 있으면 불러오기
   (eq.items || []).forEach(it => {
     const prev = existing?.results?.find(r => r.itemId === it.id);
     draftResults[it.id] = prev ? { ...prev } : {
-      itemId: it.id,
-      value: '',
-      status: '',
-      note: '',
-      ngPhoto: null
+      itemId: it.id, value: '', status: '', note: '', ngPhoto: null,
+      actionStatus: 'OPEN', actionNote: '', actionBy: '', afterPhoto: null
     };
   });
 
   document.getElementById('generalNoteInput').value = existing?.generalNote || '';
   if (existing?.worker) document.getElementById('workerName').value = existing.worker;
+  sigPads['workerSigCanvas']?.loadDataURL(existing?.workerSig || null);
 
   document.getElementById('formEquipTitle').textContent = eq.name;
-  document.getElementById('formEquipMeta').textContent = `${date} · ${shift} · ${eq.dept || '생산'} · 항목 ${(eq.items || []).length}건`;
+  document.getElementById('formEquipMeta').textContent =
+    `${eq.plant || '화성공장'} · ${eq.line || 'FEM'} · ${eq.carModel || 'SW'} | ${date} (${shift})`;
 
-  // 설비 사진 표시
+  // ★ 전 조(이전 점검) 이상 내역 자동 표시
+  renderPrevNgBanner(eq.id, recId);
+
+  // 설비 사진
   const photoBox = document.getElementById('inspectPhotoBox');
   const toggleBtn = document.getElementById('togglePhotoBtn');
   if (eq.photo) {
@@ -957,6 +1491,35 @@ function openInspectForm(eqId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function renderPrevNgBanner(eqId, currentRecId) {
+  const banner = document.getElementById('prevNgBanner');
+  // 현재 회차 제외한 가장 최근 기록 중 불량이 있었거나 미조치 건이 있는 기록 찾기
+  const prevRecs = records
+    .filter(r => r.equipId === eqId && r.id !== currentRecId)
+    .sort((a, b) => (b.date + b.shift).localeCompare(a.date + a.shift));
+
+  const latest = prevRecs[0];
+  const latestNg = latest ? (latest.results || []).filter(x => x.status === 'NG') : [];
+  if (!latest || (!latestNg.length && !latest.generalNote)) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  document.getElementById('prevNgMeta').textContent = `${latest.date} ${latest.shift} (작업자: ${latest.worker || '-'})`;
+  let html = '';
+  if (latestNg.length) {
+    html += latestNg.map(n => {
+      const stLabel = n.actionStatus === 'DONE' ? '🟢조치완료' : n.actionStatus === 'IN_PROGRESS' ? '🟡조치중' : '🔴미조치';
+      return `<p>• <strong>#${n.no} ${escapeHtml(n.item)}</strong> [${stLabel}] ${n.note ? '- ' + escapeHtml(n.note) : ''}</p>`;
+    }).join('');
+  }
+  if (latest.generalNote) {
+    html += `<p class="text-amber-900">• <strong>전달 특기사항:</strong> ${escapeHtml(latest.generalNote)}</p>`;
+  }
+  document.getElementById('prevNgContent').innerHTML = html;
+  banner.classList.remove('hidden');
+}
+
 function closeInspectForm() {
   activeInspectEquipId = null;
   document.getElementById('inspectFormArea').classList.add('hidden');
@@ -973,10 +1536,7 @@ function toggleInspectPhoto() {
 function renderInspectPins() {
   const eq = equipments.find(e => e.id === activeInspectEquipId);
   const layer = document.getElementById('inspectPinLayer');
-  if (!eq || !eq.photo) {
-    layer.innerHTML = '';
-    return;
-  }
+  if (!eq || !eq.photo) { layer.innerHTML = ''; return; }
 
   layer.innerHTML = (eq.items || []).map((it, idx) => {
     if (!it.pin) return '';
@@ -985,10 +1545,8 @@ function renderInspectPins() {
     if (res.status === 'OK') bg = 'bg-emerald-600';
     else if (res.status === 'NG') bg = 'bg-red-600';
     else if (res.status === 'NA') bg = 'bg-slate-500';
-
-    const activeCls = activePinItemId === it.id ? 'pin-active' : '';
     return `
-      <div class="pin-marker ${bg} ${activeCls}" style="left:${it.pin.x}%; top:${it.pin.y}%;"
+      <div class="pin-marker ${bg} ${activePinItemId === it.id ? 'pin-active' : ''}" style="left:${it.pin.x}%; top:${it.pin.y}%;"
            onclick="focusInspectItem('${it.id}', true)" title="${idx + 1}. ${escapeHtml(it.item)}">
         ${idx + 1}
       </div>
@@ -1021,8 +1579,7 @@ function renderInspectItems() {
     let inputHtml = '';
     if (it.displayType === 'NUM') {
       const rangeText = (it.min !== null && it.min !== '' && it.max !== null && it.max !== '')
-        ? `기준: ${it.min} ~ ${it.max} ${it.unit || ''}`
-        : `단위: ${it.unit || '-'}`;
+        ? `기준: ${it.min} ~ ${it.max} ${it.unit || ''}` : `단위: ${it.unit || '-'}`;
       const badge = res.status === 'OK'
         ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-extrabold text-xs">정상 (○)</span>`
         : res.status === 'NG'
@@ -1047,7 +1604,6 @@ function renderInspectItems() {
       const btnOK = `px-4 py-2.5 rounded-xl font-extrabold text-sm flex-1 border-2 transition ${res.status === 'OK' ? 'bg-emerald-600 text-white border-emerald-600 shadow' : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'}`;
       const btnNG = `px-4 py-2.5 rounded-xl font-extrabold text-sm flex-1 border-2 transition ${res.status === 'NG' ? 'bg-red-600 text-white border-red-600 shadow' : 'bg-white text-slate-700 border-slate-200 hover:bg-red-50'}`;
       const btnNA = `px-3 py-2.5 rounded-xl font-bold text-sm border-2 transition ${res.status === 'NA' ? 'bg-slate-600 text-white border-slate-600 shadow' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}`;
-
       inputHtml = `
         <div class="flex items-center gap-2 mt-2.5">
           <button type="button" onclick="setOXResult('${it.id}', 'O', 'OK')" class="${btnOK}">○ 정상</button>
@@ -1059,12 +1615,10 @@ function renderInspectItems() {
 
     const extraPanel = `
       <div id="extra_${it.id}" class="${hasExtra ? '' : 'hidden'} mt-3 p-3 rounded-xl ${isNG ? 'bg-red-50 border border-red-200' : 'bg-slate-50 border border-slate-200'} space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold ${isNG ? 'text-red-700' : 'text-slate-600'}">
-            ${isNG ? '⚠️ 불량 상세 내용 및 현장 사진 첨부' : '📝 항목 메모 / 사진 첨부'}
-          </span>
-        </div>
-        <input type="text" value="${escapeHtml(res.note || '')}" placeholder="이상 증상, 조치 내용 등을 입력하세요"
+        <span class="text-xs font-extrabold ${isNG ? 'text-red-700' : 'text-slate-600'}">
+          ${isNG ? '⚠️ 불량 상세 내용 및 현장 사진(Before) 첨부' : '📝 항목 메모 / 사진 첨부'}
+        </span>
+        <input type="text" value="${escapeHtml(res.note || '')}" placeholder="이상 증상, 조치 요청 내용을 입력하세요"
                oninput="setItemNote('${it.id}', this.value)"
                class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400" />
         <div class="flex flex-wrap items-center gap-2">
@@ -1074,7 +1628,7 @@ function renderInspectItems() {
           </label>
           ${res.ngPhoto ? `
             <div class="flex items-center gap-2">
-              <img src="${res.ngPhoto}" onclick="openImageModal('${res.ngPhoto}', '${idx + 1}. ${escapeHtml(it.item)} 불량사진')" class="w-12 h-12 rounded-lg object-cover border border-slate-300 cursor-pointer" />
+              <img src="${res.ngPhoto}" onclick="openImageModal('${res.ngPhoto}', '${idx + 1}. ${escapeHtml(it.item)} 현장사진')" class="w-12 h-12 rounded-lg object-cover border border-slate-300 cursor-pointer" />
               <button type="button" onclick="removeNGPhoto('${it.id}')" class="text-xs text-red-600 font-bold hover:underline">삭제</button>
             </div>
           ` : '<span class="text-xs text-slate-400">첨부된 사진 없음</span>'}
@@ -1087,9 +1641,7 @@ function renderInspectItems() {
            data-itemid="${it.id}" onclick="focusInspectItem('${it.id}', false)">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-start gap-2.5 min-w-0">
-            <span class="w-7 h-7 rounded-full ${isNG ? 'bg-red-600' : res.status === 'OK' ? 'bg-emerald-600' : 'bg-slate-800'} text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
-              ${idx + 1}
-            </span>
+            <span class="w-7 h-7 rounded-full ${isNG ? 'bg-red-600' : res.status === 'OK' ? 'bg-emerald-600' : 'bg-slate-800'} text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${it.category ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold">${escapeHtml(it.category)}</span>` : ''}
@@ -1115,6 +1667,7 @@ function setOXResult(itemId, val, status) {
   if (!draftResults[itemId]) draftResults[itemId] = { itemId, value: '', status: '', note: '', ngPhoto: null };
   draftResults[itemId].value = val;
   draftResults[itemId].status = status;
+  if (status === 'NG' && !draftResults[itemId].actionStatus) draftResults[itemId].actionStatus = 'OPEN';
   activePinItemId = itemId;
   renderInspectPins();
   renderInspectItems();
@@ -1136,9 +1689,9 @@ function setNumericResult(itemId, rawVal) {
     if (hasMin && num < Number(it.min)) ok = false;
     if (hasMax && num > Number(it.max)) ok = false;
     draftResults[itemId].status = ok ? 'OK' : 'NG';
+    if (!ok && !draftResults[itemId].actionStatus) draftResults[itemId].actionStatus = 'OPEN';
   }
   renderInspectPins();
-  // 입력 포커스 유지를 위해 전체 리렌더 대신 상태 요약 및 extra 영역만 갱신
   const extraEl = document.getElementById(`extra_${itemId}`);
   if (extraEl && draftResults[itemId].status === 'NG') extraEl.classList.remove('hidden');
   updateInspectSummaryPill();
@@ -1154,7 +1707,7 @@ async function handleNGPhotoUpload(itemId, event) {
   if (!file) return;
   try {
     showToast('📷 사진 압축 중...');
-    const dataUrl = await compressImageFile(file, 800, 0.68);
+    const dataUrl = await compressImageFile(file, 720, 0.65);
     if (!draftResults[itemId]) draftResults[itemId] = { itemId, value: '', status: '', note: '', ngPhoto: null };
     draftResults[itemId].ngPhoto = dataUrl;
     renderInspectItems();
@@ -1173,15 +1726,13 @@ function markAllOK() {
   const eq = equipments.find(e => e.id === activeInspectEquipId);
   if (!eq) return;
   (eq.items || []).forEach(it => {
-    if (it.displayType !== 'NUM') {
-      if (!draftResults[it.id] || !draftResults[it.id].status) {
-        draftResults[it.id] = { ...(draftResults[it.id] || {}), itemId: it.id, value: 'O', status: 'OK' };
-      }
+    if (it.displayType !== 'NUM' && !draftResults[it.id]?.status) {
+      draftResults[it.id] = { ...(draftResults[it.id] || {}), itemId: it.id, value: 'O', status: 'OK' };
     }
   });
   renderInspectPins();
   renderInspectItems();
-  showToast('미입력 O/X 항목이 정상(○)으로 일괄 처리되었습니다.');
+  showToast('미입력 O/X 항목이 정상(○)으로 처리되었습니다.');
 }
 
 function updateInspectSummaryPill() {
@@ -1191,13 +1742,10 @@ function updateInspectSummaryPill() {
   let ok = 0, ng = 0, na = 0;
   (eq.items || []).forEach(it => {
     const st = draftResults[it.id]?.status;
-    if (st === 'OK') ok++;
-    else if (st === 'NG') ng++;
-    else if (st === 'NA') na++;
+    if (st === 'OK') ok++; else if (st === 'NG') ng++; else if (st === 'NA') na++;
   });
-  const done = ok + ng + na;
   document.getElementById('inspectSummaryPill').innerHTML =
-    `진행: <span class="text-blue-600">${done}/${total}</span> · 정상 <span class="text-emerald-600">${ok}</span> · 불량 <span class="text-red-600">${ng}</span>`;
+    `진행: <span class="text-blue-600">${ok + ng + na}/${total}</span> · 정상 <span class="text-emerald-600">${ok}</span> · 불량 <span class="text-red-600">${ng}</span>`;
 }
 
 async function saveInspectionRecord() {
@@ -1222,17 +1770,23 @@ async function saveInspectionRecord() {
       item: it.item,
       spec: it.spec,
       displayType: it.displayType,
+      unit: it.unit || '',
+      min: it.min ?? null,
+      max: it.max ?? null,
       value: r.value || '',
       status: r.status || '',
       note: r.note || '',
-      ngPhoto: r.ngPhoto || null
+      ngPhoto: r.ngPhoto || null,
+      actionStatus: r.status === 'NG' ? (r.actionStatus || 'OPEN') : '',
+      actionNote: r.actionNote || '',
+      actionBy: r.actionBy || '',
+      actionAt: r.actionAt || null,
+      afterPhoto: r.afterPhoto || null
     };
   });
 
   const missing = resultsArr.filter(r => !r.status);
-  if (missing.length > 0) {
-    if (!confirm(`미입력 항목이 ${missing.length}건 있습니다. 그래도 저장할까요?`)) return;
-  }
+  if (missing.length > 0 && !confirm(`미입력 항목이 ${missing.length}건 있습니다. 그래도 저장할까요?`)) return;
 
   const hasNG = resultsArr.some(r => r.status === 'NG');
   const recId = `${eq.id}_${date}_${shift}`;
@@ -1242,10 +1796,15 @@ async function saveInspectionRecord() {
     id: recId,
     equipId: eq.id,
     equipName: eq.name,
+    plant: eq.plant || '화성공장',
+    line: eq.line || 'FEM',
+    carModel: eq.carModel || 'SW',
     date,
     shift,
     worker,
+    workerSig: sigPads['workerSigCanvas']?.toDataURL() || prevRec?.workerSig || null,
     confirmer: prevRec?.confirmer || '',
+    confirmerSig: prevRec?.confirmerSig || null,
     confirmedAt: prevRec?.confirmedAt || null,
     results: resultsArr,
     generalNote: document.getElementById('generalNoteInput').value.trim(),
@@ -1255,37 +1814,139 @@ async function saveInspectionRecord() {
 
   try {
     await persistRecord(rec);
-    showToast(hasNG ? '⚠️ 점검 저장 완료 (불량 항목 있음 - 공무 연락 확인)' : '✅ 점검 결과가 저장되었습니다.');
+    // ★ 불량 발생 시 Teams 자동 알림
+    if (hasNG && appSettings.teamsWebhook) {
+      const ngSummary = resultsArr.filter(r => r.status === 'NG')
+        .map(r => `#${r.no} ${r.item} (${r.value || '×'})${r.note ? ': ' + r.note : ''}`).join(' / ');
+      sendTeamsNotification(
+        `🚨 [설비 일상점검 불량 발생] ${eq.name}`,
+        [
+          { title: '공장 / 라인 / 차종', value: `${rec.plant} / ${rec.line} / ${rec.carModel}` },
+          { title: '점검일시', value: `${date} (${shift})` },
+          { title: '작업자', value: worker },
+          { title: '불량 건수', value: `${resultsArr.filter(r => r.status === 'NG').length}건` }
+        ],
+        `불량 내역: ${ngSummary}${rec.generalNote ? '\n특기사항: ' + rec.generalNote : ''}`
+      );
+    }
+    showToast(hasNG ? '⚠️ 저장 완료 (불량 발생 - 알림 및 공무 연락 확인)' : '✅ 점검 결과가 저장되었습니다.');
     closeInspectForm();
   } catch (e) {
-    alert('저장 오류 (사진 용량이 너무 크거나 네트워크 오류): ' + e.message);
+    alert('저장 오류: ' + e.message);
   }
 }
 
 // =========================================================================
-// 2. 점검 이력 및 월간 엑셀 출력
+// 2. 실시간 점검 현황판 (PC/TV 모니터용)
+// =========================================================================
+function renderDashboard() {
+  const list = getScopedEquipments();
+  const date = document.getElementById('dashDate').value || getTodayStr();
+  const shift = document.getElementById('dashShift').value || '1조';
+
+  const p = document.getElementById('filterPlant').value;
+  const l = document.getElementById('filterLine').value;
+  const c = document.getElementById('filterCar').value;
+  document.getElementById('dashSubtitle').textContent =
+    `${date} (${shift}) 기준 · 공장: ${p === 'ALL' ? '전체' : p} · 라인: ${l === 'ALL' ? '전체' : l} · 차종: ${c === 'ALL' ? '전체' : c}`;
+
+  let okCnt = 0, ngCnt = 0, pendingCnt = 0, openActionCnt = 0;
+
+  const tiles = list.map(eq => {
+    const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
+    let cardStyle = 'bg-white border-slate-200';
+    let badge = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700">⏳ 미점검</span>`;
+    let detail = '시업 점검 대기 중';
+
+    if (!rec) {
+      pendingCnt++;
+    } else if (rec.hasNG) {
+      ngCnt++;
+      const ngItems = (rec.results || []).filter(x => x.status === 'NG');
+      const openItems = ngItems.filter(x => x.actionStatus !== 'DONE');
+      openActionCnt += openItems.length;
+      cardStyle = 'bg-red-50 border-red-400';
+      badge = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-red-600 text-white animate-pulse">🚨 이상 (${ngItems.length})</span>`;
+      detail = ngItems.map(n => `#${n.no} ${n.item}`).join(', ');
+    } else {
+      okCnt++;
+      cardStyle = 'bg-emerald-50/50 border-emerald-400';
+      badge = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white">✓ 정상 완료</span>`;
+      detail = `작업자: ${rec.worker || '-'} ${rec.confirmer ? '· 승인완료' : '· 미승인'}`;
+    }
+
+    return `
+      <div onclick="document.getElementById('inspectDate').value='${date}'; document.getElementById('inspectShift').value='${shift}'; switchTab('inspect'); openInspectForm('${eq.id}')"
+           class="cursor-pointer rounded-2xl p-4 border-2 ${cardStyle} shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-500">${escapeHtml(eq.plant || '화성공장')} · ${escapeHtml(eq.line || 'FEM')} · ${escapeHtml(eq.carModel || 'SW')}</p>
+            <h3 class="font-extrabold text-base text-slate-900 truncate mt-0.5">${escapeHtml(eq.name)}</h3>
+          </div>
+          ${badge}
+        </div>
+        <p class="text-xs font-semibold ${rec?.hasNG ? 'text-red-700' : 'text-slate-600'} truncate">${escapeHtml(detail)}</p>
+      </div>
+    `;
+  }).join('');
+
+  const total = list.length;
+  const done = okCnt + ngCnt;
+  const rate = total ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById('kpiTotal').textContent = `${total}대`;
+  document.getElementById('kpiOk').textContent = `${okCnt}대`;
+  document.getElementById('kpiPending').textContent = `${pendingCnt}대`;
+  document.getElementById('kpiNg').textContent = `${ngCnt}대`;
+  document.getElementById('kpiOpenAction').textContent = `미조치 불량 항목: ${openActionCnt}건`;
+  document.getElementById('kpiRateBar').style.width = `${rate}%`;
+  document.getElementById('kpiRateText').textContent = `점검 완료율 ${rate}% (${done}/${total})`;
+
+  document.getElementById('dashEquipGrid').innerHTML = tiles ||
+    `<div class="col-span-full bg-white rounded-xl p-10 text-center text-slate-400 font-semibold text-sm">표시할 설비가 없습니다.</div>`;
+}
+
+function toggleTvMode() {
+  const isTv = document.body.classList.toggle('tv-mode');
+  document.getElementById('tvModeBtn').textContent = isTv ? '✖️ TV 모드 종료' : '🖥️ TV 전체화면';
+  if (isTv && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else if (!isTv && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+// =========================================================================
+// 3. 점검 이력 · 조치 관리 · 수치 추이 · PDF 보고서
 // =========================================================================
 function populateHistoryEquipFilter() {
+  const list = getScopedEquipments();
   const sel = document.getElementById('historyEquipFilter');
   const current = sel.value;
-  sel.innerHTML = `<option value="ALL">전체 설비</option>` +
-    equipments.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  sel.innerHTML = `<option value="ALL">전체 설비 (${list.length})</option>` +
+    list.map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${escapeHtml(e.carModel || 'SW')})</option>`).join('');
   if ([...sel.options].some(o => o.value === current)) sel.value = current;
 }
 
-function renderHistory() {
-  const month = document.getElementById('historyMonth').value; // YYYY-MM
+function getFilteredHistoryRecords() {
+  const month = document.getElementById('historyMonth').value;
   const eqFilter = document.getElementById('historyEquipFilter').value;
   const stFilter = document.getElementById('historyStatusFilter').value;
+  const scopedIds = new Set(getScopedEquipments().map(e => e.id));
 
-  const filtered = records.filter(r => {
+  return records.filter(r => {
+    if (!scopedIds.has(r.equipId)) return false;
     if (month && !r.date.startsWith(month)) return false;
     if (eqFilter !== 'ALL' && r.equipId !== eqFilter) return false;
     if (stFilter === 'NG' && !r.hasNG) return false;
+    if (stFilter === 'OPEN_NG' && !(r.results || []).some(x => x.status === 'NG' && x.actionStatus !== 'DONE')) return false;
     if (stFilter === 'UNCONFIRMED' && r.confirmer) return false;
     return true;
   }).sort((a, b) => (b.date + b.shift).localeCompare(a.date + a.shift));
+}
 
+function renderHistory() {
+  const filtered = getFilteredHistoryRecords();
   const list = document.getElementById('historyList');
   if (!filtered.length) {
     list.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-400 text-sm font-semibold">해당 조건의 점검 이력이 없습니다.</div>`;
@@ -1294,86 +1955,333 @@ function renderHistory() {
 
   list.innerHTML = filtered.map(r => {
     const ngItems = (r.results || []).filter(x => x.status === 'NG');
-    const photoItems = (r.results || []).filter(x => x.ngPhoto);
 
     const ngDetailHtml = ngItems.length ? `
-      <div class="mt-2.5 bg-red-50 border border-red-200 rounded-lg p-2.5 space-y-1.5">
-        <p class="text-xs font-extrabold text-red-700">⚠️ 불량 항목 (${ngItems.length}건)</p>
-        ${ngItems.map(n => `
-          <div class="text-xs text-red-900 flex flex-wrap items-center gap-2">
-            <span class="font-bold">${n.no}. ${escapeHtml(n.item)}</span>
-            <span class="px-1.5 py-0.5 rounded bg-red-200 font-bold">${escapeHtml(n.value || '×')}</span>
-            ${n.note ? `<span class="text-slate-700">- ${escapeHtml(n.note)}</span>` : ''}
-          </div>
-        `).join('')}
-      </div>
-    ` : '';
-
-    const photosHtml = photoItems.length ? `
-      <div class="mt-2 flex flex-wrap gap-2">
-        ${photoItems.map(p => `
-          <div class="relative group cursor-pointer" onclick="openImageModal('${p.ngPhoto}', '${r.date} ${r.shift} ${escapeHtml(r.equipName)} - ${p.no}. ${escapeHtml(p.item)}')">
-            <img src="${p.ngPhoto}" class="w-16 h-16 rounded-lg object-cover border-2 border-red-300 shadow-sm" />
-            <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] px-1 rounded">#${p.no}</span>
-          </div>
-        `).join('')}
+      <div class="mt-3 bg-red-50 border border-red-200 rounded-xl p-3 space-y-2.5">
+        <p class="text-xs font-extrabold text-red-700">⚠️ 불량 항목 및 조치 현황 (${ngItems.length}건)</p>
+        ${ngItems.map(n => {
+          const stBadge = n.actionStatus === 'DONE'
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">🟢 조치완료</span>`
+            : n.actionStatus === 'IN_PROGRESS'
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">🟡 조치중</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-red-200 text-red-800 text-[11px] font-extrabold">🔴 미조치</span>`;
+          return `
+            <div class="bg-white rounded-lg p-2.5 border border-red-100 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="font-extrabold text-slate-900">#${n.no} ${escapeHtml(n.item)}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold">${escapeHtml(n.value || '×')}</span>
+                  ${stBadge}
+                </div>
+                <button onclick="openActionModal('${r.id}', '${n.itemId}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold">
+                  🔧 조치 등록/수정
+                </button>
+              </div>
+              ${n.note ? `<p class="text-xs text-red-900">• <strong>발생내용:</strong> ${escapeHtml(n.note)}</p>` : ''}
+              ${n.actionNote ? `<p class="text-xs text-emerald-900">• <strong>조치내용 (${escapeHtml(n.actionBy || '-')}):</strong> ${escapeHtml(n.actionNote)}</p>` : ''}
+              ${(n.ngPhoto || n.afterPhoto) ? `
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${n.ngPhoto ? `
+                    <div class="cursor-pointer text-center" onclick="openImageModal('${n.ngPhoto}', '[Before] ${r.date} ${escapeHtml(r.equipName)} #${n.no} ${escapeHtml(n.item)}')">
+                      <img src="${n.ngPhoto}" class="w-16 h-16 rounded-lg object-cover border-2 border-red-400" />
+                      <span class="text-[10px] font-bold text-red-600">Before</span>
+                    </div>` : ''}
+                  ${n.afterPhoto ? `
+                    <div class="cursor-pointer text-center" onclick="openImageModal('${n.afterPhoto}', '[After] ${r.date} ${escapeHtml(r.equipName)} #${n.no} ${escapeHtml(n.item)}')">
+                      <img src="${n.afterPhoto}" class="w-16 h-16 rounded-lg object-cover border-2 border-emerald-500" />
+                      <span class="text-[10px] font-bold text-emerald-600">After</span>
+                    </div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
       </div>
     ` : '';
 
     return `
       <div class="bg-white rounded-xl shadow-sm border ${r.hasNG ? 'border-red-300' : 'border-slate-200'} p-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-xs font-bold">${r.date} · ${r.shift}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold">${escapeHtml(r.plant || '화성공장')}·${escapeHtml(r.line || 'FEM')}·${escapeHtml(r.carModel || 'SW')}</span>
             <h3 class="font-extrabold text-sm sm:text-base text-slate-900">${escapeHtml(r.equipName)}</h3>
             ${r.hasNG
-              ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">이상발생 (${ngItems.length})</span>`
+              ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">이상발생</span>`
               : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">정상</span>`}
           </div>
           <div class="flex items-center gap-2">
             ${r.confirmer
               ? `<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">✓ 확인: ${escapeHtml(r.confirmer)}</span>`
-              : `<button onclick="approveRecord('${r.id}')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">확인자 승인</button>`}
+              : `<button onclick="openApproveModal('${r.id}')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">✍️ 확인자 승인</button>`}
             <button onclick="deleteRecord('${r.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 text-xs font-bold">삭제</button>
           </div>
         </div>
-        <p class="text-xs text-slate-500 mt-1.5">
-          작업자: <strong class="text-slate-700">${escapeHtml(r.worker || '-')}</strong> · 저장시각: ${r.savedAt ? new Date(r.savedAt).toLocaleString('ko-KR') : '-'}
-        </p>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-2">
+          <span class="flex items-center gap-1.5">작업자: <strong class="text-slate-700">${escapeHtml(r.worker || '-')}</strong>
+            ${r.workerSig ? `<img src="${r.workerSig}" class="h-6 border border-slate-200 rounded bg-white px-1" title="작업자 서명" />` : ''}
+          </span>
+          ${r.confirmerSig ? `<span class="flex items-center gap-1.5">확인자 서명: <img src="${r.confirmerSig}" class="h-6 border border-slate-200 rounded bg-white px-1" /></span>` : ''}
+        </div>
         ${r.generalNote ? `<p class="mt-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-amber-900"><strong>특기사항:</strong> ${escapeHtml(r.generalNote)}</p>` : ''}
         ${ngDetailHtml}
-        ${photosHtml}
       </div>
     `;
   }).join('');
 }
 
-async function approveRecord(recId) {
-  const rec = records.find(r => r.id === recId);
+// ★ 확인자 승인 모달 (전자서명)
+function openApproveModal(recId) {
+  approvingRecordId = recId;
+  document.getElementById('approveNameInput').value = localStorage.getItem('cs_last_confirmer') || '';
+  sigPads['confirmerSigCanvas']?.clear();
+  document.getElementById('approveModal').classList.remove('hidden');
+}
+
+async function submitApproval() {
+  const rec = records.find(r => r.id === approvingRecordId);
   if (!rec) return;
-  const lastConf = localStorage.getItem('cs_last_confirmer') || '';
-  const name = prompt('확인자 성명을 입력하세요:', lastConf);
-  if (!name || !name.trim()) return;
-  localStorage.setItem('cs_last_confirmer', name.trim());
-  rec.confirmer = name.trim();
+  const name = document.getElementById('approveNameInput').value.trim();
+  if (!name) { alert('확인자 성명을 입력하세요.'); return; }
+  localStorage.setItem('cs_last_confirmer', name);
+  rec.confirmer = name;
+  rec.confirmerSig = sigPads['confirmerSigCanvas']?.toDataURL() || null;
   rec.confirmedAt = new Date().toISOString();
   await persistRecord(rec);
-  renderHistory();
+  closeModal('approveModal');
+  renderAll();
   showToast('✓ 확인자 승인이 완료되었습니다.');
+}
+
+// ★ 불량 조치 (Before / After) 모달
+function openActionModal(recId, itemId) {
+  const rec = records.find(r => r.id === recId);
+  const item = rec?.results?.find(x => x.itemId === itemId);
+  if (!rec || !item) return;
+
+  actionTarget = { recId, itemId, afterPhoto: item.afterPhoto || null };
+  document.getElementById('actionTargetInfo').innerHTML = `
+    <p class="font-extrabold">${escapeHtml(rec.equipName)} (${rec.date} ${rec.shift})</p>
+    <p class="mt-0.5">불량 항목: <strong>#${item.no} ${escapeHtml(item.item)}</strong> (${escapeHtml(item.value || '×')})</p>
+    ${item.note ? `<p class="mt-0.5">발생 내용: ${escapeHtml(item.note)}</p>` : ''}
+  `;
+  document.getElementById('actionStatusInput').value = item.actionStatus || 'OPEN';
+  document.getElementById('actionByInput').value = item.actionBy || localStorage.getItem('cs_last_action_by') || '';
+  document.getElementById('actionNoteInput').value = item.actionNote || '';
+  renderAfterPhotoPreview();
+  document.getElementById('actionModal').classList.remove('hidden');
+}
+
+async function handleAfterPhotoUpload(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  showToast('📷 조치 후 사진 압축 중...');
+  actionTarget.afterPhoto = await compressImageFile(file, 720, 0.65);
+  renderAfterPhotoPreview();
+}
+
+function renderAfterPhotoPreview() {
+  const wrap = document.getElementById('afterPhotoPreviewWrap');
+  if (actionTarget.afterPhoto) {
+    wrap.innerHTML = `
+      <img src="${actionTarget.afterPhoto}" onclick="openImageModal('${actionTarget.afterPhoto}', '조치 후(After) 사진')" class="w-14 h-14 rounded-lg object-cover border-2 border-emerald-400 cursor-pointer" />
+      <button type="button" onclick="actionTarget.afterPhoto=null; renderAfterPhotoPreview();" class="text-xs text-red-600 font-bold underline">삭제</button>
+    `;
+  } else {
+    wrap.innerHTML = `<span class="text-xs text-slate-400">첨부 없음</span>`;
+  }
+}
+
+async function saveActionUpdate() {
+  const rec = records.find(r => r.id === actionTarget.recId);
+  const item = rec?.results?.find(x => x.itemId === actionTarget.itemId);
+  if (!rec || !item) return;
+
+  item.actionStatus = document.getElementById('actionStatusInput').value;
+  item.actionBy = document.getElementById('actionByInput').value.trim();
+  item.actionNote = document.getElementById('actionNoteInput').value.trim();
+  item.afterPhoto = actionTarget.afterPhoto || null;
+  item.actionAt = new Date().toISOString();
+  if (item.actionBy) localStorage.setItem('cs_last_action_by', item.actionBy);
+
+  await persistRecord(rec);
+  closeModal('actionModal');
+  renderAll();
+  showToast('✅ 불량 조치 내역이 저장되었습니다.');
 }
 
 async function deleteRecord(recId) {
   if (!confirm('이 점검 이력을 삭제할까요?')) return;
   await removeRecordFromStore(recId);
-  renderHistory();
+  renderAll();
   showToast('삭제되었습니다.');
 }
 
+// ★ 수치 항목 추이(Trend) 그래프
+function populateTrendItemFilter() {
+  const eqFilter = document.getElementById('historyEquipFilter').value;
+  const scoped = getScopedEquipments().filter(e => eqFilter === 'ALL' || e.id === eqFilter);
+  const sel = document.getElementById('trendItemSelect');
+  const prev = sel.value;
+
+  const opts = [];
+  scoped.forEach(eq => {
+    (eq.items || []).filter(i => i.displayType === 'NUM').forEach(it => {
+      opts.push({ val: `${eq.id}|${it.id}`, label: `${eq.name} - ${it.item} (${it.unit || '수치'})` });
+    });
+  });
+
+  sel.innerHTML = opts.length
+    ? opts.map(o => `<option value="${o.val}">${escapeHtml(o.label)}</option>`).join('')
+    : `<option value="">수치 기입 항목 없음</option>`;
+  if (prev && opts.some(o => o.val === prev)) sel.value = prev;
+  renderTrendChart();
+}
+
+function renderTrendChart() {
+  const key = document.getElementById('trendItemSelect').value;
+  const month = document.getElementById('historyMonth').value;
+  const emptyMsg = document.getElementById('trendEmptyMsg');
+
+  if (trendChartInstance) { trendChartInstance.destroy(); trendChartInstance = null; }
+  if (!key || !key.includes('|')) { emptyMsg.classList.remove('hidden'); return; }
+
+  const [eqId, itemId] = key.split('|');
+  const eq = equipments.find(e => e.id === eqId);
+  const it = eq?.items?.find(i => i.id === itemId);
+  if (!eq || !it) { emptyMsg.classList.remove('hidden'); return; }
+
+  const points = records
+    .filter(r => r.equipId === eqId && (!month || r.date.startsWith(month)))
+    .sort((a, b) => (a.date + a.shift).localeCompare(b.date + b.shift))
+    .map(r => {
+      const res = (r.results || []).find(x => x.itemId === itemId);
+      const val = res && res.value !== '' && !isNaN(Number(res.value)) ? Number(res.value) : null;
+      return val !== null ? { label: `${r.date.slice(5)} ${r.shift}`, val } : null;
+    })
+    .filter(Boolean);
+
+  if (!points.length) { emptyMsg.classList.remove('hidden'); return; }
+  emptyMsg.classList.add('hidden');
+
+  const labels = points.map(p => p.label);
+  const dataVals = points.map(p => p.val);
+  const datasets = [{
+    label: `${it.item} (${it.unit || ''})`,
+    data: dataVals,
+    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37,99,235,0.12)',
+    borderWidth: 2.5,
+    pointRadius: 4,
+    tension: 0.2,
+    fill: true
+  }];
+
+  if (it.max !== null && it.max !== '' && !isNaN(Number(it.max))) {
+    datasets.push({
+      label: `상한 (${it.max})`,
+      data: labels.map(() => Number(it.max)),
+      borderColor: '#ef4444',
+      borderDash: [6, 4],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false
+    });
+  }
+  if (it.min !== null && it.min !== '' && !isNaN(Number(it.min))) {
+    datasets.push({
+      label: `하한 (${it.min})`,
+      data: labels.map(() => Number(it.min)),
+      borderColor: '#f59e0b',
+      borderDash: [6, 4],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false
+    });
+  }
+
+  const ctx = document.getElementById('trendChartCanvas').getContext('2d');
+  trendChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { beginAtZero: false } }
+    }
+  });
+}
+
+// ★ 월간 불량 사진 보고서 (인쇄용 PDF)
+function printMonthlyNgReport() {
+  const month = document.getElementById('historyMonth').value || getTodayStr().slice(0, 7);
+  const ngRecs = getFilteredHistoryRecords().filter(r => r.hasNG);
+  if (!ngRecs.length) {
+    alert('선택한 조건에 불량(×) 발생 이력이 없습니다.');
+    return;
+  }
+
+  let rowsHtml = '';
+  ngRecs.forEach(r => {
+    (r.results || []).filter(x => x.status === 'NG').forEach(n => {
+      const st = n.actionStatus === 'DONE' ? '조치완료' : n.actionStatus === 'IN_PROGRESS' ? '조치중' : '미조치';
+      rowsHtml += `
+        <div class="card">
+          <div class="card-head">
+            <strong>[${r.date} ${r.shift}] ${escapeHtml(r.plant || '')} ${escapeHtml(r.line || '')} (${escapeHtml(r.carModel || '')}) - ${escapeHtml(r.equipName)}</strong>
+            <span class="badge ${n.actionStatus === 'DONE' ? 'done' : 'open'}">${st}</span>
+          </div>
+          <table class="meta">
+            <tr><th>불량 항목</th><td>#${n.no} ${escapeHtml(n.item)} (측정: ${escapeHtml(n.value || '×')})</td><th>작업자 / 확인자</th><td>${escapeHtml(r.worker || '-')} / ${escapeHtml(r.confirmer || '미승인')}</td></tr>
+            <tr><th>발생 내용</th><td colspan="3">${escapeHtml(n.note || r.generalNote || '-')}</td></tr>
+            <tr><th>조치 내용</th><td colspan="3">${escapeHtml(n.actionNote || '-')} ${n.actionBy ? `(담당: ${escapeHtml(n.actionBy)})` : ''}</td></tr>
+          </table>
+          <div class="photos">
+            <div class="pbox"><p>Before (발생 사진)</p>${n.ngPhoto ? `<img src="${n.ngPhoto}" />` : '<div class="empty">사진 없음</div>'}</div>
+            <div class="pbox"><p>After (조치 후 사진)</p>${n.afterPhoto ? `<img src="${n.afterPhoto}" />` : '<div class="empty">사진 없음</div>'}</div>
+          </div>
+        </div>
+      `;
+    });
+  });
+
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>월간 설비 이상(불량) 보고서_${month}</title>
+    <style>
+      body { font-family: 'Malgun Gothic', sans-serif; padding: 20px; color: #1e293b; }
+      h1 { font-size: 20px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 16px; display:flex; justify-content:space-between; }
+      .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 16px; page-break-inside: avoid; }
+      .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+      .badge { padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+      .badge.done { background: #dcfce7; color: #166534; }
+      .badge.open { background: #fee2e2; color: #991b1b; }
+      table.meta { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+      table.meta th, table.meta td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+      table.meta th { background: #f8fafc; width: 15%; }
+      .photos { display: flex; gap: 12px; }
+      .pbox { flex: 1; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; text-align: center; }
+      .pbox p { margin: 0 0 6px; font-size: 11px; font-weight: bold; color: #475569; }
+      .pbox img { max-width: 100%; max-height: 200px; object-fit: contain; }
+      .empty { height: 100px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:12px; }
+      @media print { button.no-print { display: none; } }
+    </style></head><body>
+    <h1><span>설비 일상점검 이상(불량) 및 조치 보고서 (${month})</span><button class="no-print" onclick="window.print()" style="padding:6px 14px; font-size:13px; cursor:pointer;">🖨️ 인쇄 / PDF 저장</button></h1>
+    ${rowsHtml}
+    </body></html>
+  `);
+  win.document.close();
+}
+
+// 월간 체크시트 엑셀 출력
 function exportMonthlyExcel() {
   const month = document.getElementById('historyMonth').value;
   if (!month) { alert('조회 년월을 선택하세요.'); return; }
   const eqFilter = document.getElementById('historyEquipFilter').value;
-  const targetEquips = eqFilter === 'ALL' ? equipments : equipments.filter(e => e.id === eqFilter);
+  const scoped = getScopedEquipments();
+  const targetEquips = eqFilter === 'ALL' ? scoped : scoped.filter(e => e.id === eqFilter);
   if (!targetEquips.length) { alert('출력할 설비가 없습니다.'); return; }
 
   const wb = XLSX.utils.book_new();
@@ -1382,7 +2290,10 @@ function exportMonthlyExcel() {
   targetEquips.forEach(eq => {
     const rows = [];
     rows.push([eq.type === 'shipping' ? '출하검사 체크시트' : '일상점검표']);
-    rows.push([`부서명 : ${eq.dept || '생산'}`, '', '점검년월', month, '', `차종 : ${eq.carModel || ''}`, '', '설비명', eq.name, '', `점검시기 : ${eq.timing || '시업 시'}`]);
+    rows.push([
+      `공장 : ${eq.plant || '화성공장'}`, `라인 : ${eq.line || 'FEM'}`,
+      '점검년월', month, `차종 : ${eq.carModel || ''}`, '설비명', eq.name, `점검시기 : ${eq.timing || '시업 시'}`
+    ]);
     rows.push(['NO.', '구분', '점검항목', '규격', '점검방법', '표시방법', '조', ...days]);
 
     (eq.items || []).forEach((it, idx) => {
@@ -1406,39 +2317,32 @@ function exportMonthlyExcel() {
       });
     });
 
-    // 작업자 / 확인자 행
-    const worker1 = ['', '', '', '', '', '1조 작업자', '1조'];
-    const worker2 = ['', '', '', '', '', '2조 작업자', '2조'];
-    const conf1 = ['', '', '', '', '', '1조 확인자', '1조'];
-    const conf2 = ['', '', '', '', '', '2조 확인자', '2조'];
+    const w1 = ['', '', '', '', '', '1조 작업자', '1조'];
+    const w2 = ['', '', '', '', '', '2조 작업자', '2조'];
+    const c1 = ['', '', '', '', '', '1조 확인자', '1조'];
+    const c2 = ['', '', '', '', '', '2조 확인자', '2조'];
     const notes = [];
 
     days.forEach(d => {
       const dStr = `${month}-${String(d).padStart(2, '0')}`;
       const r1 = records.find(r => r.equipId === eq.id && r.date === dStr && r.shift === '1조');
       const r2 = records.find(r => r.equipId === eq.id && r.date === dStr && r.shift === '2조');
-      worker1.push(r1?.worker || '');
-      worker2.push(r2?.worker || '');
-      conf1.push(r1?.confirmer || '');
-      conf2.push(r2?.confirmer || '');
+      w1.push(r1?.worker || ''); w2.push(r2?.worker || '');
+      c1.push(r1?.confirmer || ''); c2.push(r2?.confirmer || '');
       [r1, r2].forEach(r => {
         if (!r) return;
-        const ngNotes = (r.results || []).filter(x => x.note).map(x => `[#${x.no}] ${x.note}`);
+        const ngNotes = (r.results || []).filter(x => x.note || x.actionNote)
+          .map(x => `[#${x.no}] ${x.note || ''}${x.actionNote ? ' -> 조치:' + x.actionNote : ''}`);
         const combined = [r.generalNote, ...ngNotes].filter(Boolean).join(' / ');
         if (combined) notes.push(`${r.date}(${r.shift}): ${combined}`);
       });
     });
 
-    rows.push(worker1, worker2, conf1, conf2);
-    rows.push(['특기사항', notes.join(' | ')]);
-
+    rows.push(w1, w2, c1, c2, ['특기사항', notes.join(' | ')]);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [
-      { wch: 5 }, { wch: 10 }, { wch: 20 }, { wch: 32 }, { wch: 12 }, { wch: 10 }, { wch: 6 },
-      ...days.map(() => ({ wch: 5 }))
-    ];
-    const safeSheetName = eq.name.replace(/[\\/?*[\]:]/g, '').slice(0, 30) || 'Sheet';
-    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+    ws['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 20 }, { wch: 30 }, { wch: 12 }, { wch: 10 }, { wch: 6 }, ...days.map(() => ({ wch: 5 }))];
+    const safeName = `${eq.name}_${eq.carModel || ''}`.replace(/[\\/?*[\]:]/g, '').slice(0, 30) || 'Sheet';
+    XLSX.utils.book_append_sheet(wb, ws, safeName);
   });
 
   XLSX.writeFile(wb, `설비일상점검표_${month}.xlsx`);
@@ -1446,7 +2350,86 @@ function exportMonthlyExcel() {
 }
 
 // =========================================================================
-// 3. 관리자: 엑셀 파싱 (SW FEM 양식 + 표준 양식 지원)
+// 4. 관리자: QR코드 생성 & 인쇄
+// =========================================================================
+function getEquipQrUrl(eqId) {
+  const base = window.location.href.split('?')[0].split('#')[0];
+  return `${base}?eq=${encodeURIComponent(eqId)}`;
+}
+
+function openSingleQrModal(eqId) {
+  const eq = equipments.find(e => e.id === eqId);
+  if (!eq) return;
+  renderQrModal([eq], `📱 설비 QR코드 - ${eq.name}`);
+}
+
+function openBulkQrModal() {
+  const list = getScopedEquipments();
+  if (!list.length) { alert('출력할 설비가 없습니다.'); return; }
+  renderQrModal(list, `🖨️ 전체 설비 QR코드 일괄 인쇄 (${list.length}대)`);
+}
+
+function renderQrModal(eqList, title) {
+  document.getElementById('qrModalTitle').textContent = title;
+  const box = document.getElementById('qrCardsContainer');
+  box.innerHTML = eqList.map(eq => `
+    <div class="qr-print-card border-2 border-slate-800 rounded-xl p-4 flex flex-col items-center text-center bg-white">
+      <span class="text-[11px] font-bold text-slate-500">${escapeHtml(eq.plant || '화성공장')} · ${escapeHtml(eq.line || 'FEM')} · ${escapeHtml(eq.carModel || 'SW')}</span>
+      <h4 class="font-extrabold text-base text-slate-900 mt-0.5 mb-3">${escapeHtml(eq.name)}</h4>
+      <div id="qr_box_${eq.id}" class="p-2 bg-white border border-slate-200 rounded-lg"></div>
+      <p class="text-[10px] text-slate-400 mt-2">카메라로 스캔하여 일상점검 시작</p>
+    </div>
+  `).join('');
+
+  document.getElementById('qrModal').classList.remove('hidden');
+  setTimeout(() => {
+    eqList.forEach(eq => {
+      const el = document.getElementById(`qr_box_${eq.id}`);
+      if (el) {
+        el.innerHTML = '';
+        new QRCode(el, { text: getEquipQrUrl(eq.id), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M });
+      }
+    });
+  }, 50);
+}
+
+function printQrCards() {
+  const cards = document.querySelectorAll('#qrCardsContainer .qr-print-card');
+  let html = '';
+  cards.forEach(c => {
+    const canvas = c.querySelector('canvas');
+    const img = c.querySelector('img');
+    const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+    const meta = c.querySelector('span')?.textContent || '';
+    const name = c.querySelector('h4')?.textContent || '';
+    html += `
+      <div class="sticker">
+        <div class="meta">${escapeHtml(meta)}</div>
+        <div class="title">${escapeHtml(name)}</div>
+        <img src="${dataUrl}" />
+        <div class="foot">일상점검 QR (카메라 스캔)</div>
+      </div>
+    `;
+  });
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>설비 QR코드 스티커 인쇄</title>
+    <style>
+      body { font-family: 'Malgun Gothic', sans-serif; padding: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .sticker { border: 2px solid #0f172a; border-radius: 10px; padding: 14px 10px; text-align: center; page-break-inside: avoid; }
+      .meta { font-size: 11px; color: #475569; font-weight: bold; }
+      .title { font-size: 16px; font-weight: 900; margin: 4px 0 10px; color: #0f172a; }
+      .sticker img { width: 140px; height: 140px; }
+      .foot { font-size: 10px; color: #64748b; margin-top: 8px; }
+    </style></head><body onload="window.print()">
+    <div class="grid">${html}</div></body></html>
+  `);
+  win.document.close();
+}
+
+// =========================================================================
+// 4-2. 관리자: 엑셀 파싱 & 설비 마스터 CRUD
 // =========================================================================
 function handleExcelUpload(event) {
   const file = event.target.files?.[0];
@@ -1456,18 +2439,33 @@ function handleExcelUpload(event) {
   const reader = new FileReader();
   reader.onload = e => {
     try {
-      const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, { type: 'array' });
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
       const parsed = parseWorkbookToEquipments(wb);
       if (!parsed.length) {
-        alert('인식 가능한 점검표 시트를 찾지 못했습니다. (헤더에 "점검항목"이 포함되어야 합니다)');
+        alert('인식 가능한 점검표 시트를 찾지 못했습니다. ("점검항목" 헤더 필요)');
         return;
       }
       pendingExcelEquips = parsed;
-      showExcelPreview(parsed);
+      populateScopeDropdowns();
+      const fp = document.getElementById('filterPlant').value;
+      const fl = document.getElementById('filterLine').value;
+      const fc = document.getElementById('filterCar').value;
+      if (fp !== 'ALL') document.getElementById('importPlantSel').value = fp;
+      if (fl !== 'ALL') document.getElementById('importLineSel').value = fl;
+      if (fc !== 'ALL') document.getElementById('importCarSel').value = fc;
+
+      document.getElementById('excelPreviewList').innerHTML = parsed.map(eq => `
+        <div class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex items-center justify-between">
+          <div>
+            <p class="font-extrabold text-sm text-slate-900">${escapeHtml(eq.name)} <span class="text-xs font-normal text-slate-500">(시트: ${escapeHtml(eq.sheetName)})</span></p>
+            <p class="text-xs text-slate-600 mt-0.5">점검항목 ${eq.items.length}개 · ${eq.type === 'shipping' ? '출하검사' : '일상점검표'}</p>
+          </div>
+          <span class="px-2 py-1 rounded bg-blue-100 text-blue-700 text-xs font-bold">인식 완료</span>
+        </div>
+      `).join('');
+      document.getElementById('excelPreviewModal').classList.remove('hidden');
     } catch (err) {
-      console.error(err);
-      alert('엑셀 파일 읽기 오류: ' + err.message);
+      alert('엑셀 읽기 오류: ' + err.message);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -1476,49 +2474,38 @@ function handleExcelUpload(event) {
 function parseNumericSpec(specText) {
   if (!specText) return { min: null, max: null, unit: '' };
   const m = String(specText).match(/(-?\d+(?:\.\d+)?)\s*[~～-]\s*(-?\d+(?:\.\d+)?)\s*([a-zA-Z%℃°/]+)?/);
-  if (m) {
-    return { min: parseFloat(m[1]), max: parseFloat(m[2]), unit: (m[3] || '').trim() };
-  }
-  return { min: null, max: null, unit: '' };
+  return m ? { min: parseFloat(m[1]), max: parseFloat(m[2]), unit: (m[3] || '').trim() } : { min: null, max: null, unit: '' };
 }
 
 function parseWorkbookToEquipments(wb) {
   const result = [];
-
   wb.SheetNames.forEach((sheetName, sIdx) => {
     const ws = wb.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
     if (!rows.length) return;
 
-    // 병합 셀 정보 맵 구축 (출하검사의 세로 병합 대분류 상속용)
     const merges = ws['!merges'] || [];
     const getCellVal = (r, c) => {
       let v = rows[r]?.[c];
       if (v !== undefined && String(v).trim() !== '') return String(v).trim();
       for (const m of merges) {
         if (r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c) {
-          const topLeft = rows[m.s.r]?.[m.s.c];
-          return topLeft !== undefined ? String(topLeft).trim() : '';
+          const tl = rows[m.s.r]?.[m.s.c];
+          return tl !== undefined ? String(tl).trim() : '';
         }
       }
       return '';
     };
 
-    // 헤더 행 찾기 ('점검항목' 포함 행)
     let headerRowIdx = -1;
     for (let r = 0; r < Math.min(rows.length, 20); r++) {
-      const joined = (rows[r] || []).map(x => String(x).replace(/\s+/g, '')).join('|');
-      if (joined.includes('점검항목')) {
-        headerRowIdx = r;
-        break;
+      if ((rows[r] || []).map(x => String(x).replace(/\s+/g, '')).join('|').includes('점검항목')) {
+        headerRowIdx = r; break;
       }
     }
     if (headerRowIdx === -1) return;
 
-    // 메타 정보(설비명/공정명/부서/점검시기) 탐색
-    let equipName = sheetName;
-    let dept = '생산';
-    let timing = '시업 시';
+    let equipName = sheetName, dept = '생산', timing = '시업 시';
     let isShipping = sheetName.includes('출하');
 
     for (let r = 0; r < headerRowIdx; r++) {
@@ -1527,30 +2514,19 @@ function parseWorkbookToEquipments(wb) {
         const val = String(row[c] || '').trim();
         if (!val) continue;
         if (val.includes('출하검사')) isShipping = true;
-        if (val.includes('부서명')) {
-          const parts = val.split(':');
-          if (parts[1]?.trim()) dept = parts[1].trim();
-        }
-        if (val.includes('점검시기')) {
-          const parts = val.split(':');
-          if (parts[1]?.trim()) timing = parts[1].trim();
-        }
+        if (val.includes('부서명') && val.split(':')[1]?.trim()) dept = val.split(':')[1].trim();
+        if (val.includes('점검시기') && val.split(':')[1]?.trim()) timing = val.split(':')[1].trim();
         if (val === '설비명' || val === '공정명') {
           for (let k = c + 1; k < Math.min(row.length, c + 10); k++) {
-            const nextVal = String(row[k] || '').trim();
-            if (nextVal && !nextVal.includes('점검시기')) {
-              equipName = nextVal;
-              break;
-            }
+            const nv = String(row[k] || '').trim();
+            if (nv && !nv.includes('점검시기')) { equipName = nv; break; }
           }
         }
       }
     }
 
-    // 컬럼 인덱스 매핑
-    const headerRow = rows[headerRowIdx] || [];
     const colMap = { no: -1, category: -1, item: -1, spec: -1, method: -1, display: -1, cycle: -1 };
-    headerRow.forEach((cell, c) => {
+    (rows[headerRowIdx] || []).forEach((cell, c) => {
       const h = String(cell || '').replace(/\s+/g, '');
       if (h === 'NO.' || h === 'NO' || h === '순서') colMap.no = c;
       else if (h === '구분' || h === '대분류') colMap.category = c;
@@ -1560,7 +2536,6 @@ function parseWorkbookToEquipments(wb) {
       else if (h.includes('표시방법') || h.includes('입력유형')) colMap.display = c;
       else if (h.includes('점검주기') || h.includes('주기')) colMap.cycle = c;
     });
-
     if (colMap.item === -1) return;
 
     const items = [];
@@ -1574,136 +2549,96 @@ function parseWorkbookToEquipments(wb) {
       const rawNo = colMap.no >= 0 ? String(rows[r]?.[colMap.no] || '').trim() : '';
       const rawItem = colMap.item >= 0 ? String(rows[r]?.[colMap.item] || '').trim() : '';
       const rawSpec = colMap.spec >= 0 ? String(rows[r]?.[colMap.spec] || '').trim() : '';
-
-      // 2조 빈 줄(출하검사 등) 스킵: NO가 없고 규격도 없으면 패스
       if (!rawItem && !rawSpec) continue;
       if (isShipping && !rawNo && !rawSpec) continue;
 
-      let category = '';
-      let itemTitle = rawItem;
-      let specText = rawSpec;
-
+      let category = '', itemTitle = rawItem, specText = rawSpec;
       if (isShipping && colMap.category === -1) {
-        // 출하검사 양식: 점검항목 열이 세로 병합 대분류(외관/조립상태/조립사양), 규격 열이 실제 항목 내용
-        const mergedCat = getCellVal(r, colMap.item);
-        if (mergedCat) lastCategory = mergedCat;
+        const mc = getCellVal(r, colMap.item);
+        if (mc) lastCategory = mc;
         category = lastCategory;
-        // 규격 앞번호 제거하여 항목명 깔끔히 추출
         itemTitle = specText.replace(/^\d+\.\s*/, '').split(':')[0].slice(0, 40) || category;
       } else {
         category = colMap.category >= 0 ? getCellVal(r, colMap.category) : '';
         if (!itemTitle) continue;
       }
 
-      const method = colMap.method >= 0 ? String(rows[r]?.[colMap.method] || '').replace(/\n/g, ' ').trim() : (isShipping ? '육안/확인' : '');
-      const dispRaw = colMap.display >= 0 ? String(rows[r]?.[colMap.display] || '').replace(/\s+/g, '') : 'O/X';
-      const cycle = colMap.cycle >= 0 ? String(rows[r]?.[colMap.cycle] || '').replace(/\n/g, ' ').trim() : '1회/SHIFT';
-
-      // 중복 2행 병합 방지
       const dedupKey = `${category}|${itemTitle}|${specText}`;
       if (seenKey.has(dedupKey)) continue;
       seenKey.add(dedupKey);
 
-      let displayType = 'OX';
-      let min = null, max = null, unit = '';
+      const method = colMap.method >= 0 ? String(rows[r]?.[colMap.method] || '').replace(/\n/g, ' ').trim() : (isShipping ? '육안/확인' : '');
+      const dispRaw = colMap.display >= 0 ? String(rows[r]?.[colMap.display] || '').replace(/\s+/g, '') : 'O/X';
+      const cycle = colMap.cycle >= 0 ? String(rows[r]?.[colMap.cycle] || '').replace(/\n/g, ' ').trim() : '1회/SHIFT';
+
+      let displayType = 'OX', min = null, max = null, unit = '';
       if (dispRaw.includes('수치')) {
         displayType = 'NUM';
-        const parsedRange = parseNumericSpec(specText);
-        min = parsedRange.min;
-        max = parsedRange.max;
-        unit = parsedRange.unit;
+        ({ min, max, unit } = parseNumericSpec(specText));
       } else if (isShipping || dispRaw.includes('해당')) {
         displayType = 'OX_NA';
       }
 
       items.push({
-        id: uid('it'),
-        no: items.length + 1,
-        category,
-        item: itemTitle.replace(/\n/g, ' '),
-        spec: specText,
-        method,
-        displayType,
-        min,
-        max,
-        unit,
-        cycle,
-        pin: null
+        id: uid('it'), no: items.length + 1, category,
+        item: itemTitle.replace(/\n/g, ' '), spec: specText, method,
+        displayType, min, max, unit, cycle, pin: null
       });
     }
 
     if (items.length > 0) {
       result.push({
-        id: uid('eq'),
-        name: equipName,
-        sheetName,
-        type: isShipping ? 'shipping' : 'daily',
-        dept,
-        carModel: '',
-        timing,
-        photo: null,
-        order: equipments.length + sIdx,
-        items,
-        updatedAt: new Date().toISOString()
+        id: uid('eq'), name: equipName, sheetName, type: isShipping ? 'shipping' : 'daily',
+        dept, timing, photo: null, order: equipments.length + sIdx, items, updatedAt: new Date().toISOString()
       });
     }
   });
-
   return result;
-}
-
-function showExcelPreview(parsed) {
-  const list = document.getElementById('excelPreviewList');
-  list.innerHTML = parsed.map(eq => `
-    <div class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex items-center justify-between">
-      <div>
-        <p class="font-extrabold text-sm text-slate-900">${escapeHtml(eq.name)} <span class="text-xs font-normal text-slate-500">(시트: ${escapeHtml(eq.sheetName)})</span></p>
-        <p class="text-xs text-slate-600 mt-0.5">점검항목 ${eq.items.length}개 · ${eq.type === 'shipping' ? '출하검사' : '일상점검표'}</p>
-      </div>
-      <span class="px-2 py-1 rounded bg-blue-100 text-blue-700 text-xs font-bold">인식 완료</span>
-    </div>
-  `).join('');
-  document.getElementById('excelPreviewModal').classList.remove('hidden');
-}
-
-function closeExcelPreview() {
-  document.getElementById('excelPreviewModal').classList.add('hidden');
-  pendingExcelEquips = [];
 }
 
 async function confirmExcelImport() {
   const overwrite = document.getElementById('excelOverwriteSameName').checked;
+  const plant = document.getElementById('importPlantSel').value;
+  const line = document.getElementById('importLineSel').value;
+  const carModel = document.getElementById('importCarSel').value;
+
   for (const newEq of pendingExcelEquips) {
-    const existing = overwrite ? equipments.find(e => e.name === newEq.name) : null;
+    newEq.plant = plant;
+    newEq.line = line;
+    newEq.carModel = carModel;
+
+    const existing = overwrite ? equipments.find(e =>
+      e.name === newEq.name && (e.plant || '화성공장') === plant && (e.line || 'FEM') === line && (e.carModel || 'SW') === carModel
+    ) : null;
+
     if (existing) {
-      // 기존 사진과 동일 항목명의 핀 좌표 보존 시도
       newEq.id = existing.id;
       newEq.photo = existing.photo || null;
       newEq.order = existing.order;
       newEq.items = newEq.items.map(ni => {
-        const matchedOld = (existing.items || []).find(oi => oi.item === ni.item);
-        if (matchedOld?.pin) ni.pin = matchedOld.pin;
+        const old = (existing.items || []).find(oi => oi.item === ni.item);
+        if (old?.pin) ni.pin = old.pin;
         return ni;
       });
     }
     await persistEquipment(newEq);
   }
   const firstId = pendingExcelEquips[0]?.id;
-  closeExcelPreview();
+  pendingExcelEquips = [];
+  closeModal('excelPreviewModal');
   renderAll();
   if (firstId) selectAdminEquipment(firstId);
-  showToast(`✅ ${equipments.length}개 설비 마스터가 반영되었습니다.`);
+  showToast('✅ 엑셀 체크시트가 등록되었습니다.');
 }
 
 function downloadStandardTemplate() {
   const wb = XLSX.utils.book_new();
   const rows = [
     ['일상점검표'],
-    ['부서명 : 생산', '', '점검년월', '', '', '차종 : ', '', '설비명', '샘플 설비명', '', '점검시기 : 시업 시'],
+    ['부서명 : 생산', '', '점검년월', '', '', '차종 : SW', '', '설비명', '샘플 설비명', '', '점검시기 : 시업 시'],
     ['NO.', '점검항목', '규격', '점검방법', '표시방법', '점검주기'],
     [1, '에어압력', '0.4~0.7 Mpa', '육안(압력계)', '수치 기입', '1회/SHIFT'],
-    [2, '컴퓨터', '정상 부팅될 것', '모니터 확인', 'O/X', '1회/SHIFT'],
-    [3, '바코드 스캐너', '바코드 스캔 시 인식될 것', '작동 확인', 'O/X', '1회/SHIFT']
+    [2, '컴퓨터', '정상 부팅될 것', '모니터 확인', 'O/X', '1회/SHIFT']
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 12 }, { wch: 12 }];
@@ -1711,35 +2646,35 @@ function downloadStandardTemplate() {
   XLSX.writeFile(wb, '설비일상점검표_표준양식.xlsx');
 }
 
-// =========================================================================
-// 3-2. 관리자: 설비 편집 & 사진 핀 마킹
-// =========================================================================
 function renderAdminEquipList() {
+  const list = getScopedEquipments();
   const box = document.getElementById('adminEquipList');
-  if (!equipments.length) {
-    box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">등록된 설비가 없습니다.</p>`;
+  if (!list.length) {
+    box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">해당 조건의 설비가 없습니다.</p>`;
     return;
   }
-  box.innerHTML = equipments.map((eq, idx) => {
+  box.innerHTML = list.map((eq, idx) => {
     const active = eq.id === selectedAdminEquipId;
     return `
       <div onclick="selectAdminEquipment('${eq.id}')" class="cursor-pointer p-2.5 rounded-lg border transition flex items-center justify-between gap-2 ${active ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200 hover:bg-slate-50'}">
         <div class="min-w-0">
           <p class="font-bold text-sm text-slate-900 truncate">${idx + 1}. ${escapeHtml(eq.name)}</p>
-          <p class="text-[11px] text-slate-500">항목 ${(eq.items || []).length}개 · ${eq.photo ? '📷사진있음' : '사진없음'}</p>
+          <p class="text-[11px] text-slate-500">${escapeHtml(eq.plant || '화성공장')}·${escapeHtml(eq.line || 'FEM')}·${escapeHtml(eq.carModel || 'SW')} | 항목 ${(eq.items || []).length}개 ${eq.photo ? '📷' : ''}</p>
         </div>
         <div class="flex gap-1 shrink-0" onclick="event.stopPropagation()">
-          <button onclick="moveEquipOrder(${idx}, -1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▲</button>
-          <button onclick="moveEquipOrder(${idx}, 1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▼</button>
+          <button onclick="openSingleQrModal('${eq.id}')" class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">QR</button>
+          <button onclick="moveEquipOrder('${eq.id}', -1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▲</button>
+          <button onclick="moveEquipOrder('${eq.id}', 1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▼</button>
         </div>
       </div>
     `;
   }).join('');
 }
 
-async function moveEquipOrder(idx, dir) {
+async function moveEquipOrder(eqId, dir) {
+  const idx = equipments.findIndex(e => e.id === eqId);
   const target = idx + dir;
-  if (target < 0 || target >= equipments.length) return;
+  if (idx < 0 || target < 0 || target >= equipments.length) return;
   const temp = equipments[idx];
   equipments[idx] = equipments[target];
   equipments[target] = temp;
@@ -1750,26 +2685,19 @@ async function moveEquipOrder(idx, dir) {
 }
 
 function addNewEquipmentManual() {
+  const fp = document.getElementById('filterPlant').value;
+  const fl = document.getElementById('filterLine').value;
+  const fc = document.getElementById('filterCar').value;
   const eq = {
-    id: uid('eq'),
-    name: '신규 설비',
-    sheetName: '신규',
-    type: 'daily',
-    dept: '생산',
-    carModel: '',
-    timing: '시업 시',
-    photo: null,
-    order: equipments.length,
-    items: [
-      { id: uid('it'), no: 1, category: '', item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT', pin: null }
-    ],
+    id: uid('eq'), name: '신규 설비', sheetName: '신규', type: 'daily',
+    plant: fp !== 'ALL' ? fp : appSettings.plants[0],
+    line: fl !== 'ALL' ? fl : appSettings.lines[0],
+    carModel: fc !== 'ALL' ? fc : appSettings.cars[0],
+    dept: '생산', timing: '시업 시', photo: null, order: equipments.length,
+    items: [{ id: uid('it'), no: 1, category: '', item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT', pin: null }],
     updatedAt: new Date().toISOString()
   };
-  persistEquipment(eq).then(() => {
-    renderAll();
-    selectAdminEquipment(eq.id);
-    showToast('신규 설비가 추가되었습니다.');
-  });
+  persistEquipment(eq).then(() => { renderAll(); selectAdminEquipment(eq.id); showToast('신규 설비가 추가되었습니다.'); });
 }
 
 function selectAdminEquipment(eqId) {
@@ -1782,11 +2710,14 @@ function selectAdminEquipment(eqId) {
   document.getElementById('adminEditorEmpty').classList.add('hidden');
   document.getElementById('adminEditorArea').classList.remove('hidden');
 
+  populateScopeDropdowns();
   document.getElementById('editEquipName').value = adminDraftEquip.name || '';
+  document.getElementById('editEquipType').value = adminDraftEquip.type || 'daily';
+  document.getElementById('editEquipPlant').value = adminDraftEquip.plant || appSettings.plants[0];
+  document.getElementById('editEquipLine').value = adminDraftEquip.line || appSettings.lines[0];
+  document.getElementById('editEquipCar').value = adminDraftEquip.carModel || appSettings.cars[0];
   document.getElementById('editEquipDept').value = adminDraftEquip.dept || '생산';
   document.getElementById('editEquipTiming').value = adminDraftEquip.timing || '시업 시';
-  document.getElementById('editEquipCar').value = adminDraftEquip.carModel || '';
-  document.getElementById('editEquipType').value = adminDraftEquip.type || 'daily';
 
   renderAdminEquipList();
   renderAdminPhotoEditor();
@@ -1797,20 +2728,14 @@ async function handleEquipPhotoUpload(event) {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file || !adminDraftEquip) return;
-  try {
-    showToast('📷 설비 사진 압축 중...');
-    const dataUrl = await compressImageFile(file, 1200, 0.74);
-    adminDraftEquip.photo = dataUrl;
-    renderAdminPhotoEditor();
-    showToast('✓ 설비 사진이 등록되었습니다. [변경사항 저장]을 눌러 확정하세요.');
-  } catch (e) {
-    alert('사진 처리 오류: ' + e.message);
-  }
+  showToast('📷 설비 사진 압축 중...');
+  adminDraftEquip.photo = await compressImageFile(file, 1100, 0.72);
+  renderAdminPhotoEditor();
+  showToast('✓ 설비 사진 등록됨. [변경사항 저장]을 눌러 확정하세요.');
 }
 
 function removeEquipPhoto() {
-  if (!adminDraftEquip) return;
-  if (!confirm('설비 사진과 찍어둔 부위 표시를 제거할까요?')) return;
+  if (!adminDraftEquip || !confirm('설비 사진과 핀 표시를 제거할까요?')) return;
   adminDraftEquip.photo = null;
   (adminDraftEquip.items || []).forEach(i => i.pin = null);
   renderAdminPhotoEditor();
@@ -1819,17 +2744,12 @@ function removeEquipPhoto() {
 function renderAdminPhotoEditor() {
   if (!adminDraftEquip) return;
   const items = adminDraftEquip.items || [];
-
-  // 항목 선택 칩
-  const sel = document.getElementById('pinItemSelector');
-  sel.innerHTML = items.length ? items.map((it, idx) => {
+  document.getElementById('pinItemSelector').innerHTML = items.length ? items.map((it, idx) => {
     const isTarget = adminPinTargetItemId === it.id;
-    const hasPin = !!it.pin;
     return `
       <button type="button" onclick="selectPinTarget('${it.id}')"
-              class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${isTarget ? 'bg-blue-600 text-white border-blue-600 shadow' : hasPin ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-white text-slate-600 border-slate-300'}">
-        <span>${idx + 1}. ${escapeHtml(it.item.slice(0, 14))}</span>
-        ${hasPin ? '<span>📍</span>' : ''}
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${isTarget ? 'bg-blue-600 text-white border-blue-600 shadow' : it.pin ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-white text-slate-600 border-slate-300'}">
+        <span>${idx + 1}. ${escapeHtml(it.item.slice(0, 14))}</span>${it.pin ? '📍' : ''}
       </button>
     `;
   }).join('') : `<span class="text-xs text-slate-400">점검 항목을 먼저 추가하세요.</span>`;
@@ -1840,27 +2760,14 @@ function renderAdminPhotoEditor() {
 
   if (adminDraftEquip.photo) {
     document.getElementById('adminEquipImg').src = adminDraftEquip.photo;
-    stage.classList.remove('hidden');
-    noMsg.classList.add('hidden');
-    rmBtn.classList.remove('hidden');
-
-    const layer = document.getElementById('adminPinLayer');
-    layer.innerHTML = items.map((it, idx) => {
+    stage.classList.remove('hidden'); noMsg.classList.add('hidden'); rmBtn.classList.remove('hidden');
+    document.getElementById('adminPinLayer').innerHTML = items.map((it, idx) => {
       if (!it.pin) return '';
       const isTarget = adminPinTargetItemId === it.id;
-      return `
-        <div class="pin-marker ${isTarget ? 'bg-amber-500 pin-active' : 'bg-blue-600'}"
-             style="left:${it.pin.x}%; top:${it.pin.y}%;"
-             onclick="event.stopPropagation(); selectPinTarget('${it.id}')"
-             title="${idx + 1}. ${escapeHtml(it.item)} (우클릭 또는 버튼으로 삭제)">
-          ${idx + 1}
-        </div>
-      `;
+      return `<div class="pin-marker ${isTarget ? 'bg-amber-500 pin-active' : 'bg-blue-600'}" style="left:${it.pin.x}%; top:${it.pin.y}%;" onclick="event.stopPropagation(); selectPinTarget('${it.id}')">${idx + 1}</div>`;
     }).join('');
   } else {
-    stage.classList.add('hidden');
-    noMsg.classList.remove('hidden');
-    rmBtn.classList.add('hidden');
+    stage.classList.add('hidden'); noMsg.classList.remove('hidden'); rmBtn.classList.add('hidden');
   }
 }
 
@@ -1870,18 +2777,13 @@ function selectPinTarget(itemId) {
 }
 
 function onAdminPhotoClick(event) {
-  if (!adminDraftEquip || !adminPinTargetItemId) {
-    showToast('먼저 위에서 핀을 표시할 점검 항목을 선택하세요.');
-    return;
-  }
+  if (!adminDraftEquip || !adminPinTargetItemId) { showToast('먼저 핀을 표시할 항목을 선택하세요.'); return; }
   const rect = event.target.getBoundingClientRect();
   const x = +(((event.clientX - rect.left) / rect.width) * 100).toFixed(2);
   const y = +(((event.clientY - rect.top) / rect.height) * 100).toFixed(2);
-
   const idx = adminDraftEquip.items.findIndex(i => i.id === adminPinTargetItemId);
   if (idx >= 0) {
     adminDraftEquip.items[idx].pin = { x, y };
-    // 자동으로 다음 미지정 항목으로 포커스 이동해 연속 마킹 편리하게
     const nextUnpinned = adminDraftEquip.items.find((it, i) => i > idx && !it.pin);
     if (nextUnpinned) adminPinTargetItemId = nextUnpinned.id;
     renderAdminPhotoEditor();
@@ -1899,9 +2801,7 @@ function renderAdminItemsEditor() {
   if (!adminDraftEquip) return;
   const items = adminDraftEquip.items || [];
   document.getElementById('editItemCount').textContent = items.length;
-
-  const box = document.getElementById('adminItemsList');
-  box.innerHTML = items.map((it, idx) => `
+  document.getElementById('adminItemsList').innerHTML = items.map((it, idx) => `
     <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -1917,39 +2817,22 @@ function renderAdminItemsEditor() {
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-        <input type="text" value="${escapeHtml(it.category || '')}" placeholder="대분류(선택)"
-               oninput="adminDraftEquip.items[${idx}].category = this.value"
-               class="sm:col-span-2 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
-        <input type="text" value="${escapeHtml(it.item || '')}" placeholder="점검항목"
-               oninput="adminDraftEquip.items[${idx}].item = this.value; renderAdminPhotoEditor()"
-               class="sm:col-span-4 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs font-bold" />
-        <input type="text" value="${escapeHtml(it.spec || '')}" placeholder="규격 / 기준"
-               oninput="adminDraftEquip.items[${idx}].spec = this.value"
-               class="sm:col-span-6 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
+        <input type="text" value="${escapeHtml(it.category || '')}" placeholder="대분류" oninput="adminDraftEquip.items[${idx}].category = this.value" class="sm:col-span-2 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
+        <input type="text" value="${escapeHtml(it.item || '')}" placeholder="점검항목" oninput="adminDraftEquip.items[${idx}].item = this.value; renderAdminPhotoEditor()" class="sm:col-span-4 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs font-bold" />
+        <input type="text" value="${escapeHtml(it.spec || '')}" placeholder="규격 / 기준" oninput="adminDraftEquip.items[${idx}].spec = this.value" class="sm:col-span-6 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
-        <input type="text" value="${escapeHtml(it.method || '')}" placeholder="점검방법"
-               oninput="adminDraftEquip.items[${idx}].method = this.value"
-               class="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
-        <select onchange="adminDraftEquip.items[${idx}].displayType = this.value; renderAdminItemsEditor()"
-                class="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold">
+        <input type="text" value="${escapeHtml(it.method || '')}" placeholder="점검방법" oninput="adminDraftEquip.items[${idx}].method = this.value" class="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
+        <select onchange="adminDraftEquip.items[${idx}].displayType = this.value; renderAdminItemsEditor()" class="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold">
           <option value="OX" ${it.displayType === 'OX' ? 'selected' : ''}>O / X 판정</option>
           <option value="OX_NA" ${it.displayType === 'OX_NA' ? 'selected' : ''}>O / X / 해당무</option>
           <option value="NUM" ${it.displayType === 'NUM' ? 'selected' : ''}>수치 기입</option>
         </select>
-        <input type="text" value="${escapeHtml(it.cycle || '')}" placeholder="주기 (1회/SHIFT)"
-               oninput="adminDraftEquip.items[${idx}].cycle = this.value"
-               class="sm:col-span-2 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
+        <input type="text" value="${escapeHtml(it.cycle || '')}" placeholder="주기" oninput="adminDraftEquip.items[${idx}].cycle = this.value" class="sm:col-span-2 border border-slate-300 bg-white rounded-lg px-2 py-1.5 text-xs" />
         ${it.displayType === 'NUM' ? `
-          <input type="number" step="any" value="${it.min ?? ''}" placeholder="하한"
-                 oninput="adminDraftEquip.items[${idx}].min = this.value === '' ? null : Number(this.value)"
-                 class="sm:col-span-1 border border-blue-300 bg-blue-50 rounded-lg px-1.5 py-1.5 text-xs" />
-          <input type="number" step="any" value="${it.max ?? ''}" placeholder="상한"
-                 oninput="adminDraftEquip.items[${idx}].max = this.value === '' ? null : Number(this.value)"
-                 class="sm:col-span-1 border border-blue-300 bg-blue-50 rounded-lg px-1.5 py-1.5 text-xs" />
-          <input type="text" value="${escapeHtml(it.unit || '')}" placeholder="단위"
-                 oninput="adminDraftEquip.items[${idx}].unit = this.value"
-                 class="sm:col-span-2 border border-blue-300 bg-blue-50 rounded-lg px-2 py-1.5 text-xs" />
+          <input type="number" step="any" value="${it.min ?? ''}" placeholder="하한" oninput="adminDraftEquip.items[${idx}].min = this.value === '' ? null : Number(this.value)" class="sm:col-span-1 border border-blue-300 bg-blue-50 rounded-lg px-1.5 py-1.5 text-xs" />
+          <input type="number" step="any" value="${it.max ?? ''}" placeholder="상한" oninput="adminDraftEquip.items[${idx}].max = this.value === '' ? null : Number(this.value)" class="sm:col-span-1 border border-blue-300 bg-blue-50 rounded-lg px-1.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(it.unit || '')}" placeholder="단위" oninput="adminDraftEquip.items[${idx}].unit = this.value" class="sm:col-span-2 border border-blue-300 bg-blue-50 rounded-lg px-2 py-1.5 text-xs" />
         ` : '<div class="hidden sm:block sm:col-span-4"></div>'}
       </div>
     </div>
@@ -1958,67 +2841,45 @@ function renderAdminItemsEditor() {
 
 function addAdminItem() {
   if (!adminDraftEquip) return;
-  const newItem = {
-    id: uid('it'),
-    no: adminDraftEquip.items.length + 1,
-    category: '',
-    item: '',
-    spec: '',
-    method: '육안확인',
-    displayType: 'OX',
-    min: null,
-    max: null,
-    unit: '',
-    cycle: '1회/SHIFT',
-    pin: null
-  };
-  adminDraftEquip.items.push(newItem);
-  adminPinTargetItemId = newItem.id;
-  renderAdminPhotoEditor();
-  renderAdminItemsEditor();
+  const it = { id: uid('it'), no: adminDraftEquip.items.length + 1, category: '', item: '', spec: '', method: '육안확인', displayType: 'OX', min: null, max: null, unit: '', cycle: '1회/SHIFT', pin: null };
+  adminDraftEquip.items.push(it);
+  adminPinTargetItemId = it.id;
+  renderAdminPhotoEditor(); renderAdminItemsEditor();
 }
 
 function moveAdminItem(idx, dir) {
   const target = idx + dir;
   if (target < 0 || target >= adminDraftEquip.items.length) return;
-  const tmp = adminDraftEquip.items[idx];
-  adminDraftEquip.items[idx] = adminDraftEquip.items[target];
-  adminDraftEquip.items[target] = tmp;
-  renderAdminPhotoEditor();
-  renderAdminItemsEditor();
+  [adminDraftEquip.items[idx], adminDraftEquip.items[target]] = [adminDraftEquip.items[target], adminDraftEquip.items[idx]];
+  renderAdminPhotoEditor(); renderAdminItemsEditor();
 }
 
 function deleteAdminItem(idx) {
   adminDraftEquip.items.splice(idx, 1);
-  renderAdminPhotoEditor();
-  renderAdminItemsEditor();
+  renderAdminPhotoEditor(); renderAdminItemsEditor();
 }
 
 async function saveAdminEquipment() {
   if (!adminDraftEquip) return;
   adminDraftEquip.name = document.getElementById('editEquipName').value.trim() || '이름없음';
+  adminDraftEquip.type = document.getElementById('editEquipType').value;
+  adminDraftEquip.plant = document.getElementById('editEquipPlant').value;
+  adminDraftEquip.line = document.getElementById('editEquipLine').value;
+  adminDraftEquip.carModel = document.getElementById('editEquipCar').value;
   adminDraftEquip.dept = document.getElementById('editEquipDept').value.trim();
   adminDraftEquip.timing = document.getElementById('editEquipTiming').value.trim();
-  adminDraftEquip.carModel = document.getElementById('editEquipCar').value.trim();
-  adminDraftEquip.type = document.getElementById('editEquipType').value;
   adminDraftEquip.items.forEach((it, i) => it.no = i + 1);
   adminDraftEquip.updatedAt = new Date().toISOString();
 
-  try {
-    await persistEquipment(JSON.parse(JSON.stringify(adminDraftEquip)));
-    renderAll();
-    showToast('✅ 설비 마스터 및 사진 표시가 저장되었습니다.');
-  } catch (e) {
-    alert('저장 오류: ' + e.message);
-  }
+  await persistEquipment(JSON.parse(JSON.stringify(adminDraftEquip)));
+  renderAll();
+  showToast('✅ 설비 마스터가 저장되었습니다.');
 }
 
 async function deleteCurrentEquipment() {
-  if (!adminDraftEquip) return;
-  if (!confirm(`"${adminDraftEquip.name}" 설비 마스터를 삭제할까요? (기존 점검 이력은 유지됩니다)`)) return;
+  if (!adminDraftEquip || !confirm(`"${adminDraftEquip.name}" 설비 마스터를 삭제할까요?`)) return;
   await removeEquipmentFromStore(adminDraftEquip.id);
-  selectedAdminEquipId = null;
-  adminDraftEquip = null;
+  selectedAdminEquipId = null; adminDraftEquip = null;
   document.getElementById('adminEditorArea').classList.add('hidden');
   document.getElementById('adminEditorEmpty').classList.remove('hidden');
   renderAll();
@@ -2026,120 +2887,89 @@ async function deleteCurrentEquipment() {
 }
 
 // =========================================================================
-// 샘플 데이터 (SW FEM 일상점검표 6개 시트 내장)
+// 샘플 데이터 (SW FEM 6개 설비)
 // =========================================================================
 async function loadSampleSWFEM() {
   if (equipments.length && !confirm('SW FEM 6개 설비 샘플 데이터를 추가할까요?')) return;
   const samples = [
-    {
-      name: '쿨링 서브 조립기', sheetName: '쿨링서브', type: 'daily', dept: '생산', carModel: 'SW FEM', timing: '시업 시',
-      items: [
-        { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT' },
-        { item: '컴퓨터', spec: '컴퓨터 정상 부팅될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: 'JIT 프로그램', spec: 'JIT 프로그램 정상 구동될 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '프린터 작동상태', spec: '작업지시서 및 쿨링 라벨 글씨 깨짐, 잉크 번짐 등 출력 불량 없을 것', method: '인쇄확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '퀵컨넥터 미체결시 F/P 작동여부', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' }
-      ]
-    },
-    {
-      name: 'SCC 서브 조립기', sheetName: 'SCC', type: 'daily', dept: '생산', carModel: 'SW FEM', timing: '시업 시',
-      items: [
-        { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT' },
-        { item: '컴퓨터', spec: '조립/검사기 프로그램 정상 부팅될 것', method: '작동시험', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: 'JIT 프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '스캐너', spec: '바코드 스캔 시 인식 될 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '바코드 프린터 작동상태', spec: '글씨깨짐, 인쇄누락, 인쇄번짐 없을 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '시스템툴 작동상태', spec: '시스템툴 구동상태 이상없을 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' }
-      ]
-    },
-    {
-      name: 'FEM 조립기', sheetName: 'FEM 조립기', type: 'daily', dept: '생산', carModel: 'SW FEM', timing: '시업 시',
-      items: [
-        { item: '스위치/실린더', spec: 'LH 누름스위치 작동 및 JIG 회전상태 정상 일 것', method: '작동시험', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '스위치/모터', spec: 'FOOT 스위치 작동 및 JIG 틸팅 상태 정상 일 것', method: '작동시험', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '스위치', spec: 'RH 누름스위치 작동될 것', method: '작동시험', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '스캐너', spec: '스캐너 작동상태', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT' },
-        { item: 'TOOL', spec: 'TOOL 정상 작동 될 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '프로그램', spec: '프로그램 정상 작동 될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' }
-      ]
-    },
-    {
-      name: 'FEM 조정기', sheetName: '조정기', type: 'daily', dept: '생산', carModel: 'SW FEM', timing: '시업 시',
-      items: [
-        { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa', cycle: '1회/SHIFT' },
-        { item: '컴퓨터', spec: '컴퓨터 부팅될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '컨베이어 작동상태', spec: '체인롤러 파손 없을 것 / 이상소음 없을 것', method: '육안/청각', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '감지센서 작동상태', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '자동 TOOL 작동상태', spec: 'TOOL 정상 작동될 것', method: '작동확인', displayType: 'OX', cycle: '1회/SHIFT' }
-      ]
-    },
-    {
-      name: 'FEM 상차', sheetName: '상차', type: 'daily', dept: '생산', carModel: 'SW FEM', timing: '시업 시',
-      items: [
-        { item: '베어링 상태', spec: '파손 및 이상소음 없을 것', method: '육안/청각', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '구동모터 상태', spec: '이상소음 및 이상열 없을 것', method: '청각/촉각', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '센서 작동상태', spec: '원활히 작동될 것', method: '육안', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '센서 작동상태(차종감지)', spec: '스키드 파렛트 차종확인 감지 센서 작동 이상없을것', method: '육안/모니터확인', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: 'AIR 압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '프로그램 작동상태', spec: '프로그램 정상적으로 작동될 것', method: '작동시험', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '경고음 작동상태', spec: '서열불일치시 경고음 울릴 것', method: '청각', displayType: 'OX', cycle: '1회/SHIFT' },
-        { item: '스캐너 작동상태', spec: '바코드 스캔시 인식 될 것', method: '모니터 확인', displayType: 'OX', cycle: '1회/SHIFT' }
-      ]
-    },
-    {
-      name: 'FEM 출하검사', sheetName: '출하검사', type: 'shipping', dept: '생산', carModel: 'SW FEM', timing: '1조(06:45)/2조(15:40)',
-      items: [
-        { category: '외관', item: 'H/LAMP 외관', spec: '1. H/LAMP에 기스, 액티 등 이물질 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '외관', item: 'CARRIER 상단 외관', spec: '2. CARRIER 상단 싱크, 버 등 외관불량 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '외관', item: '컨덴서/라디에이터 핀·튜브', spec: '3. 컨덴서, 라디에이터, 핀/튜브 찍힘 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '외관', item: '호스 외관', spec: '4. 호스 찍힘, 유직사돌출, 찢어짐 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '외관', item: '기타 부품 외관', spec: '5. 그 외 부품 파손, 기스, 미성형 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립상태', item: '헤드램프/후드렛치 볼트 체결', spec: '1. 헤드램프, 후드렛치 볼트 누락 및 가체결 없을 것 : 볼트 와셔가 완전히 밀착될 것', method: '육안/촉각', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립상태', item: '호스 클램프 위치', spec: '2. 호스 클램프가 호스 마킹 사이 중앙부에 정확히 위치 할 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립상태', item: '후드 릴리즈 케이블 당김', spec: '3. 후드 릴리즈 케이블 당김 검사 시 볼 이탈 없을 것', method: '당김검사', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립상태', item: '와이어링 커넥터 당김', spec: '4. 와이어링 커넥터부 당김검사 시 유동/이탈 없을 것', method: '당김검사', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립사양', item: 'H/LAMP 사양이종', spec: '1. H/LAMP 사양이종 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립사양', item: '쿨링 사양이종', spec: '2. 쿨링 사양이종 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립사양', item: '호스 사양이종', spec: '3. 호스 사양이종 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' },
-        { category: '조립사양', item: '기타 부품 사양이종', spec: '4. 그 외 부품에 대한 사양이종 없을 것', method: '육안', displayType: 'OX_NA', cycle: '1회/SHIFT' }
-      ]
-    }
+    { name: '쿨링 서브 조립기', sheetName: '쿨링서브', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '컴퓨터 정상 부팅될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: 'JIT 프로그램', spec: 'JIT 프로그램 정상 구동될 것', method: '작동확인', displayType: 'OX' },
+      { item: '프린터 작동상태', spec: '작업지시서 및 쿨링 라벨 글씨 깨짐, 잉크 번짐 없을 것', method: '인쇄확인', displayType: 'OX' },
+      { item: '퀵컨넥터 미체결시 F/P 작동여부', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'SCC 서브 조립기', sheetName: 'SCC', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '조립/검사기 프로그램 정상 부팅될 것', method: '작동시험', displayType: 'OX' },
+      { item: 'JIT 프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '스캐너', spec: '바코드 스캔 시 인식 될 것', method: '작동확인', displayType: 'OX' },
+      { item: '바코드 프린터 작동상태', spec: '글씨깨짐, 인쇄누락, 인쇄번짐 없을 것', method: '작동확인', displayType: 'OX' },
+      { item: '시스템툴 작동상태', spec: '시스템툴 구동상태 이상없을 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 조립기', sheetName: 'FEM 조립기', type: 'daily', items: [
+      { item: '스위치/실린더', spec: 'LH 누름스위치 작동 및 JIG 회전상태 정상 일 것', method: '작동시험', displayType: 'OX' },
+      { item: '스위치/모터', spec: 'FOOT 스위치 작동 및 JIG 틸팅 상태 정상 일 것', method: '작동시험', displayType: 'OX' },
+      { item: '스위치', spec: 'RH 누름스위치 작동될 것', method: '작동시험', displayType: 'OX' },
+      { item: '스캐너', spec: '스캐너 작동상태', method: '작동확인', displayType: 'OX' },
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: 'TOOL', spec: 'TOOL 정상 작동 될 것', method: '작동확인', displayType: 'OX' },
+      { item: '프로그램', spec: '프로그램 정상 작동 될 것', method: '모니터 확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 조정기', sheetName: '조정기', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '컴퓨터 부팅될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '컨베이어 작동상태', spec: '체인롤러 파손 없을 것 / 이상소음 없을 것', method: '육안/청각', displayType: 'OX' },
+      { item: '감지센서 작동상태', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX' },
+      { item: '프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '자동 TOOL 작동상태', spec: 'TOOL 정상 작동될 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 상차', sheetName: '상차', type: 'daily', items: [
+      { item: '베어링 상태', spec: '파손 및 이상소음 없을 것', method: '육안/청각', displayType: 'OX' },
+      { item: '구동모터 상태', spec: '이상소음 및 이상열 없을 것', method: '청각/촉각', displayType: 'OX' },
+      { item: '센서 작동상태', spec: '원활히 작동될 것', method: '육안', displayType: 'OX' },
+      { item: '센서 작동상태(차종감지)', spec: '스키드 파렛트 차종확인 감지 센서 작동 이상없을것', method: '육안/모니터확인', displayType: 'OX' },
+      { item: 'AIR 압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'OX' },
+      { item: '프로그램 작동상태', spec: '프로그램 정상적으로 작동될 것', method: '작동시험', displayType: 'OX' },
+      { item: '경고음 작동상태', spec: '서열불일치시 경고음 울릴 것', method: '청각', displayType: 'OX' },
+      { item: '스캐너 작동상태', spec: '바코드 스캔시 인식 될 것', method: '모니터 확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 출하검사', sheetName: '출하검사', type: 'shipping', items: [
+      { category: '외관', item: 'H/LAMP 외관', spec: '1. H/LAMP에 기스, 액티 등 이물질 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '외관', item: 'CARRIER 상단 외관', spec: '2. CARRIER 상단 싱크, 버 등 외관불량 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '외관', item: '컨덴서/라디에이터 핀·튜브', spec: '3. 컨덴서, 라디에이터, 핀/튜브 찍힘 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '외관', item: '호스 외관', spec: '4. 호스 찍힘, 유직사돌출, 찢어짐 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '외관', item: '기타 부품 외관', spec: '5. 그 외 부품 파손, 기스, 미성형 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '조립상태', item: '헤드램프/후드렛치 볼트 체결', spec: '1. 볼트 누락 및 가체결 없을 것 (와셔 밀착)', method: '육안/촉각', displayType: 'OX_NA' },
+      { category: '조립상태', item: '호스 클램프 위치', spec: '2. 호스 클램프가 호스 마킹 사이 중앙부에 위치할 것', method: '육안', displayType: 'OX_NA' },
+      { category: '조립상태', item: '후드 릴리즈 케이블 당김', spec: '3. 당김 검사 시 볼 이탈 없을 것', method: '당김검사', displayType: 'OX_NA' },
+      { category: '조립상태', item: '와이어링 커넥터 당김', spec: '4. 당김검사 시 유동/이탈 없을 것', method: '당김검사', displayType: 'OX_NA' },
+      { category: '조립사양', item: 'H/LAMP 사양이종', spec: '1. H/LAMP 사양이종 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '조립사양', item: '쿨링 사양이종', spec: '2. 쿨링 사양이종 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '조립사양', item: '호스 사양이종', spec: '3. 호스 사양이종 없을 것', method: '육안', displayType: 'OX_NA' },
+      { category: '조립사양', item: '기타 부품 사양이종', spec: '4. 그 외 부품 사양이종 없을 것', method: '육안', displayType: 'OX_NA' }
+    ]}
   ];
 
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
-    const eq = {
-      id: uid('eq'),
-      ...s,
-      photo: null,
-      order: equipments.length + i,
+    await persistEquipment({
+      id: uid('eq'), name: s.name, sheetName: s.sheetName, type: s.type,
+      plant: '화성공장', line: 'FEM', carModel: 'SW', dept: '생산',
+      timing: s.type === 'shipping' ? '1조(06:45)/2조(15:40)' : '시업 시',
+      photo: null, order: equipments.length + i,
       items: s.items.map((it, idx) => ({
-        id: uid('it'),
-        no: idx + 1,
-        category: it.category || '',
-        item: it.item,
-        spec: it.spec,
-        method: it.method || '',
-        displayType: it.displayType || 'OX',
-        min: it.min ?? null,
-        max: it.max ?? null,
-        unit: it.unit || '',
-        cycle: it.cycle || '1회/SHIFT',
-        pin: null
+        id: uid('it'), no: idx + 1, category: it.category || '', item: it.item, spec: it.spec,
+        method: it.method || '', displayType: it.displayType || 'OX',
+        min: it.min ?? null, max: it.max ?? null, unit: it.unit || '', cycle: '1회/SHIFT', pin: null
       })),
       updatedAt: new Date().toISOString()
-    };
-    await persistEquipment(eq);
+    });
   }
   renderAll();
-  showToast('📋 SW FEM 6개 설비 샘플이 등록되었습니다!');
+  showToast('📋 화성공장 · FEM · SW 샘플 6개 설비가 등록되었습니다!');
 }
 
-// =========================================================================
-// 유틸
-// =========================================================================
 function openImageModal(src, caption = '') {
   document.getElementById('imageModalSrc').src = src;
   document.getElementById('imageModalCaption').textContent = caption;
@@ -2148,11 +2978,8 @@ function openImageModal(src, caption = '') {
 
 function escapeHtml(str) {
   return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 </script>
 </body>
