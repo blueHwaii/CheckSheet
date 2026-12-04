@@ -38,6 +38,12 @@
       z-index: 10;
     }
     .pin-marker:hover { transform: translate(-50%, -50%) scale(1.15); z-index: 20; }
+    .pin-pending { background-color: #2563eb !important; }
+    .pin-done { background-color: #16a34a !important; }
+    .pin-ng { background-color: #dc2626 !important; }
+    .pin-edit-target { background-color: #f59e0b !important; }
+    .pin-draggable { cursor: grab !important; touch-action: none !important; }
+    .pin-dragging { cursor: grabbing !important; transform: translate(-50%, -50%) scale(1.35) !important; z-index: 40 !important; box-shadow: 0 6px 16px rgba(0,0,0,0.55) !important; }
     .pin-active {
       transform: translate(-50%, -50%) scale(1.3) !important;
       z-index: 30 !important;
@@ -212,18 +218,36 @@
         </div>
 
         <!-- 설비 사진 + 점검 부위 핀 뷰어 -->
-        <div id="inspectPhotoBox" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-3">
-          <div class="flex items-center justify-between mb-2 flex-wrap gap-1">
+        <div id="inspectPhotoBox" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
             <span class="text-xs font-bold text-slate-600">📍 설비 점검 부위 안내 (번호를 누르면 해당 항목으로 이동)</span>
-            <div class="flex items-center gap-2 text-[11px] font-semibold">
-              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>미점검</span>
-              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>정상</span>
-              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>불량</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center gap-2 text-[11px] font-semibold">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>미점검</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-green-600 inline-block"></span>점검완료</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>불량</span>
+              </div>
+              <button type="button" id="togglePinEditBtn" onclick="toggleInspectPinEditMode()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold transition">
+                📍 번호 위치 수정
+              </button>
             </div>
           </div>
+
+          <!-- 현장 화면 핀 위치 이동 컨트롤 바 -->
+          <div id="inspectPinEditBar" class="hidden bg-indigo-50 border border-indigo-300 rounded-xl p-2.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-indigo-900">✋ 번호 핀을 드래그해서 옮기거나, 항목 선택 후 사진을 클릭해 위치를 지정하세요.</span>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="cancelInspectPinEdit()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold">취소</button>
+                <button type="button" onclick="saveInspectPinPositions()" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow">💾 위치 저장</button>
+              </div>
+            </div>
+            <div id="inspectPinTargetChips" class="flex flex-wrap gap-1"></div>
+          </div>
+
           <div class="flex justify-center bg-slate-100 rounded-lg p-2 overflow-hidden">
             <div class="photo-stage" id="inspectPhotoStage">
-              <img id="inspectEquipImg" src="" alt="설비 사진" />
+              <img id="inspectEquipImg" src="" alt="설비 사진" onclick="onInspectPhotoClick(event)" />
               <div id="inspectPinLayer"></div>
             </div>
           </div>
@@ -497,7 +521,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 class="font-extrabold text-sm text-slate-800">2. 설비 사진 & 점검 부위 표시 (1대당 1장)</h3>
-                  <p class="text-xs text-slate-500">아래에서 항목을 선택한 뒤, 사진 위 해당 부위를 클릭하면 번호 핀이 찍힙니다.</p>
+                  <p class="text-xs text-slate-500">항목 선택 후 사진을 클릭해 핀을 찍고, 찍힌 번호 핀은 <strong>드래그(마우스/터치)</strong>로 자유롭게 위치를 옮길 수 있습니다.</p>
                 </div>
                 <div class="flex gap-2">
                   <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow">
@@ -775,11 +799,14 @@
 
       <!-- 소급 방식 탭 -->
       <div class="flex border-b border-slate-200">
-        <button onclick="switchRetroTab('range')" id="retroTab-range" class="flex-1 py-2 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-700">
-          1️⃣ 기간별 일괄 소급 생성
+        <button onclick="switchRetroTab('range')" id="retroTab-range" class="flex-1 py-2 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700">
+          1️⃣ 기간별 일괄 소급
         </button>
-        <button onclick="switchRetroTab('excel')" id="retroTab-excel" class="flex-1 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
-          2️⃣ 엑셀 다운로드 · 가공 · 재업로드
+        <button onclick="switchRetroTab('excel')" id="retroTab-excel" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          2️⃣ 엑셀 파일 재업로드
+        </button>
+        <button onclick="switchRetroTab('paste')" id="retroTab-paste" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          3️⃣ 엑셀 복사·붙여넣기 (보안/DRM 우회)
         </button>
       </div>
 
@@ -890,23 +917,39 @@
           <p class="text-xs font-bold text-indigo-900">가공 완료된 월간 엑셀(.xlsx / .xls) 파일을 선택하세요</p>
           <label class="inline-block cursor-pointer px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
             📤 가공된 월간 엑셀 재업로드
-            <input type="file" accept=".xls,.xlsx" onchange="handleRetroExcelUpload(event)" class="hidden" />
+            <input type="file" accept=".xls,.xlsx,.csv" onchange="handleRetroExcelUpload(event)" class="hidden" />
           </label>
         </div>
 
-        <!-- 재업로드 파싱 미리보기 및 확정 영역 -->
-        <div id="retroExcelPreviewBox" class="hidden bg-white border-2 border-indigo-400 rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="font-extrabold text-sm text-indigo-900">📋 재업로드 데이터 확인</h4>
-            <span id="retroExcelSummaryBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold"></span>
-          </div>
-          <div id="retroExcelPreviewList" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
-          <div class="flex justify-end gap-2 pt-1">
-            <button onclick="cancelRetroExcelImport()" class="px-3.5 py-2 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">취소</button>
-            <button onclick="confirmRetroExcelImport()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
-              ✅ 전산에 일괄 소급 반영
-            </button>
-          </div>
+      </div>
+
+      <!-- 방식 C: 엑셀 복사·붙여넣기 (사내 DRM 암호화 완벽 우회) -->
+      <div id="retroPanel-paste" class="hidden space-y-3">
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+          <p class="font-extrabold">🛡️ 사내 문서보안(DRM) 때문에 엑셀 파일 업로드 오류가 날 때 사용하세요!</p>
+          <p>1. 사내 PC 엑셀에서 수정한 월간 시트를 열고 <strong>전체 선택(Ctrl+A) → 복사(Ctrl+C)</strong> 합니다.</p>
+          <p>2. 아래 입력창에 <strong>붙여넣기(Ctrl+V)</strong> 후 <strong>[데이터 분석]</strong>을 누르면 암호화 없이 바로 반영됩니다.</p>
+        </div>
+        <textarea id="retroPasteTextarea" rows="7" placeholder="여기에 엑셀 시트 내용(Ctrl+A -> Ctrl+C)을 그대로 붙여넣기(Ctrl+V) 하세요..." class="w-full font-mono text-xs border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <div class="flex justify-end">
+          <button onclick="handleRetroPasteParse()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow">
+            🔍 붙여넣기 데이터 분석
+          </button>
+        </div>
+      </div>
+
+      <!-- 공용: 재업로드/붙여넣기 파싱 미리보기 및 확정 영역 -->
+      <div id="retroExcelPreviewBox" class="hidden bg-white border-2 border-indigo-400 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="font-extrabold text-sm text-indigo-900">📋 소급 데이터 확인</h4>
+          <span id="retroExcelSummaryBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold"></span>
+        </div>
+        <div id="retroExcelPreviewList" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="cancelRetroExcelImport()" class="px-3.5 py-2 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">취소</button>
+          <button onclick="confirmRetroExcelImport()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow">
+            ✅ 전산에 일괄 소급 반영
+          </button>
         </div>
       </div>
     </div>
@@ -950,6 +993,9 @@ let editingFromHistory = false;
 let draftResults = {};
 let activePinItemId = null;
 let inspectPhotoVisible = true;
+let inspectPinEditMode = false;
+let inspectDraftPins = {}; // itemId -> {x, y} | null
+let inspectPinTargetId = null;
 
 // 관리자 상태
 let selectedAdminEquipId = null;
@@ -1611,6 +1657,11 @@ function openInspectForm(eqId) {
 
   activeInspectEquipId = eqId;
   activePinItemId = null;
+  inspectPinEditMode = false;
+  inspectDraftPins = {};
+  inspectPinTargetId = null;
+  document.getElementById('inspectPinEditBar').classList.add('hidden');
+  document.getElementById('togglePinEditBtn').textContent = '📍 번호 위치 수정';
   draftResults = {};
 
   const date = document.getElementById('inspectDate').value;
@@ -1728,22 +1779,167 @@ function toggleInspectPhoto() {
 function renderInspectPins() {
   const eq = equipments.find(e => e.id === activeInspectEquipId);
   const layer = document.getElementById('inspectPinLayer');
+  const imgEl = document.getElementById('inspectEquipImg');
   if (!eq || !eq.photo) { layer.innerHTML = ''; return; }
 
+  if (imgEl) imgEl.classList.toggle('cursor-crosshair', inspectPinEditMode);
+
   layer.innerHTML = (eq.items || []).map((it, idx) => {
-    if (!it.pin) return '';
+    const pin = inspectPinEditMode ? inspectDraftPins[it.id] : it.pin;
+    if (!pin) return '';
     const res = draftResults[it.id] || {};
-    let bg = 'bg-blue-600';
-    if (res.status === 'OK') bg = 'bg-emerald-600';
-    else if (res.status === 'NG') bg = 'bg-red-600';
-    else if (res.status === 'NA') bg = 'bg-slate-500';
+    let colorCls = 'pin-pending';
+    if (inspectPinEditMode && inspectPinTargetId === it.id) {
+      colorCls = 'pin-edit-target';
+    } else if (res.status === 'OK' || res.status === 'NA') {
+      colorCls = 'pin-done';
+    } else if (res.status === 'NG') {
+      colorCls = 'pin-ng';
+    }
+
+    const activeCls = (inspectPinEditMode ? inspectPinTargetId === it.id : activePinItemId === it.id) ? 'pin-active' : '';
+    const dragAttr = inspectPinEditMode
+      ? `onpointerdown="startPinDrag(event, 'inspect', '${it.id}')"`
+      : `onclick="focusInspectItem('${it.id}', true)"`;
+
     return `
-      <div class="pin-marker ${bg} ${activePinItemId === it.id ? 'pin-active' : ''}" style="left:${it.pin.x}%; top:${it.pin.y}%;"
-           onclick="focusInspectItem('${it.id}', true)" title="${idx + 1}. ${escapeHtml(it.item)}">
+      <div class="pin-marker ${colorCls} ${activeCls} ${inspectPinEditMode ? 'pin-draggable' : ''}"
+           style="left:${pin.x}%; top:${pin.y}%;"
+           ${dragAttr}
+           title="${idx + 1}. ${escapeHtml(it.item)}${inspectPinEditMode ? ' (드래그하여 위치 이동)' : ''}">
         ${idx + 1}
       </div>
     `;
   }).join('');
+}
+
+function toggleInspectPinEditMode() {
+  if (inspectPinEditMode) {
+    cancelInspectPinEdit();
+    return;
+  }
+  const eq = equipments.find(e => e.id === activeInspectEquipId);
+  if (!eq) return;
+  inspectPinEditMode = true;
+  inspectDraftPins = {};
+  (eq.items || []).forEach(it => {
+    inspectDraftPins[it.id] = it.pin ? { x: it.pin.x, y: it.pin.y } : null;
+  });
+  inspectPinTargetId = eq.items?.[0]?.id || null;
+  document.getElementById('inspectPinEditBar').classList.remove('hidden');
+  document.getElementById('togglePinEditBtn').textContent = '✖️ 위치 수정 닫기';
+  renderInspectPinTargetChips();
+  renderInspectPins();
+}
+
+function cancelInspectPinEdit() {
+  inspectPinEditMode = false;
+  inspectDraftPins = {};
+  inspectPinTargetId = null;
+  document.getElementById('inspectPinEditBar').classList.add('hidden');
+  document.getElementById('togglePinEditBtn').textContent = '📍 번호 위치 수정';
+  renderInspectPins();
+}
+
+function renderInspectPinTargetChips() {
+  const eq = equipments.find(e => e.id === activeInspectEquipId);
+  const box = document.getElementById('inspectPinTargetChips');
+  if (!eq || !box) return;
+  box.innerHTML = (eq.items || []).map((it, idx) => {
+    const isTarget = inspectPinTargetId === it.id;
+    const hasPin = !!inspectDraftPins[it.id];
+    return `
+      <button type="button" onclick="inspectPinTargetId='${it.id}'; renderInspectPinTargetChips(); renderInspectPins();"
+              class="px-2 py-1 rounded-md text-[11px] font-bold border transition ${isTarget ? 'bg-indigo-600 text-white border-indigo-600' : hasPin ? 'bg-green-50 text-green-800 border-green-300' : 'bg-white text-slate-600 border-slate-300'}">
+        ${idx + 1}. ${escapeHtml(it.item.slice(0, 10))}${hasPin ? ' 📍' : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+function onInspectPhotoClick(event) {
+  if (!inspectPinEditMode || !inspectPinTargetId) return;
+  const rect = event.target.getBoundingClientRect();
+  const x = +Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)).toFixed(2);
+  const y = +Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100)).toFixed(2);
+  inspectDraftPins[inspectPinTargetId] = { x, y };
+  renderInspectPinTargetChips();
+  renderInspectPins();
+}
+
+async function saveInspectPinPositions() {
+  const eq = equipments.find(e => e.id === activeInspectEquipId);
+  if (!eq) return;
+  const updatedEq = JSON.parse(JSON.stringify(eq));
+  (updatedEq.items || []).forEach(it => {
+    if (Object.prototype.hasOwnProperty.call(inspectDraftPins, it.id)) {
+      it.pin = inspectDraftPins[it.id];
+    }
+  });
+  updatedEq.updatedAt = new Date().toISOString();
+  await persistEquipment(updatedEq);
+  cancelInspectPinEdit();
+  renderInspectItems();
+  showToast('✅ 점검 부위 번호 위치가 저장되었습니다.');
+}
+
+// ★ 공용 핀 드래그 앤 드롭 (PC 마우스 & 모바일 터치 지원)
+function startPinDrag(event, mode, itemId) {
+  event.preventDefault();
+  event.stopPropagation();
+
+  const pinEl = event.currentTarget;
+  const imgEl = document.getElementById(mode === 'admin' ? 'adminEquipImg' : 'inspectEquipImg');
+  if (!imgEl) return;
+
+  if (mode === 'admin') {
+    adminPinTargetItemId = itemId;
+  } else {
+    inspectPinTargetId = itemId;
+  }
+
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let moved = false;
+  let latestPos = null;
+
+  pinEl.classList.add('pin-dragging');
+
+  const onMove = (e) => {
+    if (Math.abs(e.clientX - startX) > 3 || Math.abs(e.clientY - startY) > 3) moved = true;
+    const rect = imgEl.getBoundingClientRect();
+    const x = +Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)).toFixed(2);
+    const y = +Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100)).toFixed(2);
+    latestPos = { x, y };
+    pinEl.style.left = `${x}%`;
+    pinEl.style.top = `${y}%`;
+  };
+
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    pinEl.classList.remove('pin-dragging');
+
+    if (mode === 'admin') {
+      if (moved && latestPos && adminDraftEquip) {
+        const idx = adminDraftEquip.items.findIndex(i => i.id === itemId);
+        if (idx >= 0) adminDraftEquip.items[idx].pin = latestPos;
+      }
+      renderAdminPhotoEditor();
+      renderAdminItemsEditor();
+    } else {
+      if (moved && latestPos) {
+        inspectDraftPins[itemId] = latestPos;
+      }
+      renderInspectPinTargetChips();
+      renderInspectPins();
+    }
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
 function focusInspectItem(itemId, scrollToCard = false) {
@@ -1773,19 +1969,19 @@ function renderInspectItems() {
       const rangeText = (it.min !== null && it.min !== '' && it.max !== null && it.max !== '')
         ? `기준: ${it.min} ~ ${it.max} ${it.unit || ''}` : `단위: ${it.unit || '-'}`;
       const badge = res.status === 'OK'
-        ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-extrabold text-xs">정상 (○)</span>`
+        ? `<span id="numBadge_${it.id}" class="px-2.5 py-1 rounded-lg bg-green-100 text-green-700 font-extrabold text-xs">정상 (○)</span>`
         : res.status === 'NG'
-        ? `<span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-extrabold text-xs">규격이탈 (×)</span>`
-        : `<span class="text-xs text-slate-400">수치 입력</span>`;
+        ? `<span id="numBadge_${it.id}" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-extrabold text-xs">규격이탈 (×)</span>`
+        : `<span id="numBadge_${it.id}" class="text-xs text-slate-400">수치 입력</span>`;
 
       inputHtml = `
         <div class="flex flex-wrap items-center gap-2 mt-2">
           <div class="flex items-center gap-1.5">
-            <input type="number" step="any" inputmode="decimal" value="${escapeHtml(res.value)}"
+            <input id="numInput_${it.id}" type="number" step="any" inputmode="decimal" value="${escapeHtml(res.value)}"
                    placeholder="수치 입력"
                    onfocus="focusInspectItem('${it.id}', false)"
                    oninput="setNumericResult('${it.id}', this.value)"
-                   class="w-32 border-2 ${res.status === 'NG' ? 'border-red-500 bg-red-50' : res.status === 'OK' ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'} rounded-lg px-3 py-2 text-base font-extrabold focus:outline-none" />
+                   class="w-32 border-2 ${res.status === 'NG' ? 'border-red-500 bg-red-50' : res.status === 'OK' ? 'border-green-500 bg-green-50' : 'border-slate-300'} rounded-lg px-3 py-2 text-base font-extrabold focus:outline-none" />
             <span class="text-sm font-bold text-slate-600">${escapeHtml(it.unit || '')}</span>
           </div>
           ${badge}
@@ -1833,7 +2029,7 @@ function renderInspectItems() {
            data-itemid="${it.id}" onclick="focusInspectItem('${it.id}', false)">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-start gap-2.5 min-w-0">
-            <span class="w-7 h-7 rounded-full ${isNG ? 'bg-red-600' : res.status === 'OK' ? 'bg-emerald-600' : 'bg-slate-800'} text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+            <span id="itemNoBadge_${it.id}" class="w-7 h-7 rounded-full ${isNG ? 'bg-red-600' : (res.status === 'OK' || res.status === 'NA') ? 'bg-green-600' : 'bg-slate-800'} text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 transition-colors">${idx + 1}</span>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${it.category ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold">${escapeHtml(it.category)}</span>` : ''}
@@ -1884,8 +2080,30 @@ function setNumericResult(itemId, rawVal) {
     if (!ok && !draftResults[itemId].actionStatus) draftResults[itemId].actionStatus = 'OPEN';
   }
   renderInspectPins();
+  const st = draftResults[itemId].status;
+  const noBadge = document.getElementById(`itemNoBadge_${itemId}`);
+  if (noBadge) {
+    noBadge.className = `w-7 h-7 rounded-full ${st === 'NG' ? 'bg-red-600' : st === 'OK' ? 'bg-green-600' : 'bg-slate-800'} text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 transition-colors`;
+  }
+  const numInput = document.getElementById(`numInput_${itemId}`);
+  if (numInput) {
+    numInput.className = `w-32 border-2 ${st === 'NG' ? 'border-red-500 bg-red-50' : st === 'OK' ? 'border-green-500 bg-green-50' : 'border-slate-300'} rounded-lg px-3 py-2 text-base font-extrabold focus:outline-none`;
+  }
+  const numBadge = document.getElementById(`numBadge_${itemId}`);
+  if (numBadge) {
+    if (st === 'OK') {
+      numBadge.className = 'px-2.5 py-1 rounded-lg bg-green-100 text-green-700 font-extrabold text-xs';
+      numBadge.textContent = '정상 (○)';
+    } else if (st === 'NG') {
+      numBadge.className = 'px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-extrabold text-xs';
+      numBadge.textContent = '규격이탈 (×)';
+    } else {
+      numBadge.className = 'text-xs text-slate-400';
+      numBadge.textContent = '수치 입력';
+    }
+  }
   const extraEl = document.getElementById(`extra_${itemId}`);
-  if (extraEl && draftResults[itemId].status === 'NG') extraEl.classList.remove('hidden');
+  if (extraEl && st === 'NG') extraEl.classList.remove('hidden');
   updateInspectSummaryPill();
 }
 
@@ -2679,7 +2897,7 @@ function handleExcelUpload(event) {
       `).join('');
       document.getElementById('excelPreviewModal').classList.remove('hidden');
     } catch (err) {
-      alert('엑셀 읽기 오류: ' + err.message);
+      alert(formatExcelErrorMsg(err));
     }
   };
   reader.readAsArrayBuffer(file);
@@ -2978,7 +3196,7 @@ function renderAdminPhotoEditor() {
     document.getElementById('adminPinLayer').innerHTML = items.map((it, idx) => {
       if (!it.pin) return '';
       const isTarget = adminPinTargetItemId === it.id;
-      return `<div class="pin-marker ${isTarget ? 'bg-amber-500 pin-active' : 'bg-blue-600'}" style="left:${it.pin.x}%; top:${it.pin.y}%;" onclick="event.stopPropagation(); selectPinTarget('${it.id}')">${idx + 1}</div>`;
+      return `<div class="pin-marker pin-draggable ${isTarget ? 'pin-edit-target pin-active' : 'pin-pending'}" style="left:${it.pin.x}%; top:${it.pin.y}%;" onpointerdown="startPinDrag(event, 'admin', '${it.id}')" title="${idx + 1}. ${escapeHtml(it.item)} (드래그하여 위치 이동)">${idx + 1}</div>`;
     }).join('');
   } else {
     stage.classList.add('hidden'); noMsg.classList.remove('hidden'); rmBtn.classList.add('hidden');
@@ -3220,13 +3438,21 @@ function openRetroModal() {
 }
 
 function switchRetroTab(tab) {
-  ['range', 'excel'].forEach(t => {
+  ['range', 'excel', 'paste'].forEach(t => {
     document.getElementById(`retroPanel-${t}`).classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`retroTab-${t}`);
     btn.className = t === tab
-      ? 'flex-1 py-2 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-700'
-      : 'flex-1 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      ? 'flex-1 py-2 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700'
+      : 'flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
   });
+}
+
+function formatExcelErrorMsg(err) {
+  const msg = String(err?.message || err || '');
+  if (msg.includes('ECMA-376') || msg.includes('Encrypted') || msg.includes('EncryptionInfo') || msg.toLowerCase().includes('password')) {
+    return '🔒 사내 문서보안(DRM) 암호화 또는 비밀번호가 설정된 엑셀 파일입니다.\n\n[해결 방법]\n1. 가장 쉬운 방법: 상단 [3️⃣ 엑셀 복사·붙여넣기] 탭을 열고, 엑셀에서 시트 전체(Ctrl+A → Ctrl+C)를 복사해 붙여넣기(Ctrl+V)하세요.\n2. 또는 사내 보안 해제(복호화) 후 업로드하거나 CSV 파일로 저장해 올려주세요.';
+  }
+  return '엑셀 파싱 오류: ' + msg;
 }
 
 function toggleAllRetroEquips(checked) {
@@ -3557,10 +3783,179 @@ function handleRetroExcelUpload(event) {
       `).join('');
       document.getElementById('retroExcelPreviewBox').classList.remove('hidden');
     } catch (err) {
-      alert('엑셀 이력 파싱 오류: ' + err.message);
+      alert(formatExcelErrorMsg(err));
     }
   };
   reader.readAsArrayBuffer(file);
+}
+
+function handleRetroPasteParse() {
+  const raw = document.getElementById('retroPasteTextarea').value;
+  if (!raw.trim()) {
+    alert('엑셀에서 복사한 내용을 먼저 붙여넣기(Ctrl+V) 하세요.');
+    return;
+  }
+  const fallbackMonth = document.getElementById('retroExcelMonth').value || getTodayStr().slice(0, 7);
+  const rows = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map(line => line.split('\t'));
+
+  // SheetJS 호환 형태로 단일 시트 파싱 로직 실행
+  try {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'PastedSheet');
+    parseRetroWorkbookAndShowPreview(wb, fallbackMonth);
+  } catch (err) {
+    alert('붙여넣기 데이터 파싱 오류: ' + err.message);
+  }
+}
+
+function parseRetroWorkbookAndShowPreview(wb, fallbackMonth) {
+  const parsedRecords = [];
+  const sheetSummaries = [];
+
+  for (const sheetName of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+    if (rows.length < 4) continue;
+
+    let month = fallbackMonth;
+    let equipIdMeta = '', equipName = '', plantMeta = '', lineMeta = '', carMeta = '';
+    for (let r = 0; r < Math.min(rows.length, 6); r++) {
+      for (let c = 0; c < (rows[r] || []).length; c++) {
+        const v = String(rows[r][c] || '').trim();
+        if (v === '점검년월' && rows[r][c + 1]) {
+          const mStr = String(rows[r][c + 1]).trim();
+          if (/^\d{4}-\d{2}$/.test(mStr)) month = mStr;
+        }
+        if (v === '설비ID' && rows[r][c + 1]) equipIdMeta = String(rows[r][c + 1]).trim();
+        if (v === '설비명' && rows[r][c + 1]) equipName = String(rows[r][c + 1]).trim();
+        if (v.startsWith('공장 :')) plantMeta = v.split(':')[1].trim();
+        if (v.startsWith('라인 :')) lineMeta = v.split(':')[1].trim();
+        if (v.startsWith('차종 :')) carMeta = v.split(':')[1].trim();
+      }
+    }
+
+    let eq = equipIdMeta ? equipments.find(x => x.id === equipIdMeta) : null;
+    if (!eq && equipName) {
+      eq = equipments.find(x =>
+        x.name === equipName &&
+        (!plantMeta || (x.plant || '화성공장') === plantMeta) &&
+        (!lineMeta || (x.line || 'FEM') === lineMeta) &&
+        (!carMeta || (x.carModel || 'SW') === carMeta)
+      ) || equipments.find(x => x.name === equipName);
+    }
+    if (!eq) eq = equipments.find(x => sheetName.startsWith(x.name.slice(0, 10)));
+    if (!eq) continue;
+
+    let headerIdx = -1, dayStartCol = -1, shiftCol = -1, itemCol = -1, noCol = -1;
+    for (let r = 0; r < Math.min(rows.length, 10); r++) {
+      const row = rows[r] || [];
+      const d1 = row.findIndex(x => String(x).trim() === '1');
+      const sc = row.findIndex(x => String(x).trim() === '조');
+      const ic = row.findIndex(x => String(x).replace(/\s+/g, '').includes('점검항목'));
+      const nc = row.findIndex(x => ['NO.', 'NO', '순서'].includes(String(x).replace(/\s+/g, '').toUpperCase()));
+      if (d1 >= 0 && sc >= 0) { headerIdx = r; dayStartCol = d1; shiftCol = sc; itemCol = ic; noCol = nc; break; }
+    }
+    if (headerIdx < 0) continue;
+
+    const findMetaRow = (kw) => rows.find(r => (r || []).some(c => String(c).replace(/\s+/g, '').includes(kw)));
+    const w1Row = findMetaRow('1조작업자');
+    const w2Row = findMetaRow('2조작업자');
+    const c1Row = findMetaRow('1조확인자');
+    const c2Row = findMetaRow('2조확인자');
+    const n1Row = findMetaRow('1조특기사항');
+    const n2Row = findMetaRow('2조특기사항');
+
+    let sheetRecCount = 0, sheetNgCount = 0;
+    for (let d = 1; d <= 31; d++) {
+      const col = dayStartCol + (d - 1);
+      const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+      const checkDate = new Date(dateStr + 'T00:00:00');
+      if (isNaN(checkDate.getTime()) || checkDate.getDate() !== d) continue;
+
+      for (const shift of ['1조', '2조']) {
+        const recId = `${eq.id}_${dateStr}_${shift}`;
+        const prevRec = records.find(r => r.id === recId);
+
+        const resultsArr = [];
+        let hasAnyVal = false, lastItemName = '', lastItemNo = null;
+
+        for (let r = headerIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const rowText = row.map(x => String(x)).join('');
+          if (rowText.includes('1조 작업자') || rowText.includes('1조작업자') || rowText.includes('특기사항')) break;
+
+          const rawNo = noCol >= 0 ? String(row[noCol] || '').trim() : '';
+          if (rawNo && !isNaN(Number(rawNo))) lastItemNo = Number(rawNo);
+          const rawItem = itemCol >= 0 ? String(row[itemCol] || '').trim() : '';
+          if (rawItem) lastItemName = rawItem;
+
+          if (String(row[shiftCol] || '').trim() !== shift) continue;
+
+          let it = null;
+          if (lastItemNo !== null) it = (eq.items || []).find((x, i) => (x.no || i + 1) === lastItemNo && (!lastItemName || x.item === lastItemName));
+          if (!it && lastItemName) it = (eq.items || []).find(i => i.item === lastItemName);
+          if (!it && lastItemNo !== null) it = (eq.items || [])[lastItemNo - 1];
+          if (!it) continue;
+
+          const rawVal = String(row[col] ?? '').trim();
+          if (rawVal !== '') hasAnyVal = true;
+
+          const norm = normalizeExcelCheckVal(rawVal, it);
+          const prevItem = prevRec?.results?.find(x => x.itemId === it.id);
+
+          resultsArr.push({
+            itemId: it.id, no: it.no, item: it.item, spec: it.spec,
+            displayType: it.displayType, unit: it.unit || '', min: it.min ?? null, max: it.max ?? null,
+            value: norm.value, status: norm.status,
+            note: prevItem?.note || '', ngPhoto: prevItem?.ngPhoto || null,
+            actionStatus: norm.status === 'NG' ? (prevItem?.actionStatus || 'OPEN') : '',
+            actionNote: prevItem?.actionNote || '', actionBy: prevItem?.actionBy || '',
+            actionAt: prevItem?.actionAt || null, afterPhoto: prevItem?.afterPhoto || null
+          });
+        }
+
+        const workerCell = String((shift === '1조' ? w1Row?.[col] : w2Row?.[col]) ?? '').trim();
+        const confirmerCell = String((shift === '1조' ? c1Row?.[col] : c2Row?.[col]) ?? '').trim();
+        const noteCell = String((shift === '1조' ? n1Row?.[col] : n2Row?.[col]) ?? '').trim();
+        if (!hasAnyVal && !workerCell && !confirmerCell && !noteCell) continue;
+
+        const hasNG = resultsArr.some(x => x.status === 'NG');
+        if (hasNG) sheetNgCount++;
+        sheetRecCount++;
+
+        parsedRecords.push({
+          id: recId, equipId: eq.id, equipName: eq.name,
+          plant: eq.plant || '화성공장', line: eq.line || 'FEM', carModel: eq.carModel || 'SW',
+          date: dateStr, shift,
+          worker: workerCell || prevRec?.worker || '소급등록',
+          workerSig: prevRec?.workerSig || null,
+          confirmer: confirmerCell,
+          confirmerSig: confirmerCell ? (prevRec?.confirmerSig || null) : null,
+          confirmedAt: confirmerCell ? (prevRec?.confirmedAt || new Date().toISOString()) : null,
+          results: resultsArr,
+          generalNote: noteCell !== '' ? noteCell : (prevRec?.generalNote || ''),
+          hasNG, savedAt: new Date().toISOString()
+        });
+      }
+    }
+
+    if (sheetRecCount > 0) sheetSummaries.push({ name: eq.name, month, count: sheetRecCount, ng: sheetNgCount });
+  }
+
+  if (!parsedRecords.length) {
+    alert('반영할 점검 데이터를 찾지 못했습니다. (앱에서 다운로드한 월간 엑셀 시트를 전체 복사해 붙여넣어 주세요)');
+    return;
+  }
+
+  pendingRetroRecords = parsedRecords;
+  document.getElementById('retroExcelSummaryBadge').textContent = `총 ${parsedRecords.length}건 인식`;
+  document.getElementById('retroExcelPreviewList').innerHTML = sheetSummaries.map(s => `
+    <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+      <span class="font-extrabold text-slate-800">${escapeHtml(s.name)} <span class="text-slate-400 font-normal">(${s.month})</span></span>
+      <span class="font-bold text-indigo-700">${s.count}건 ${s.ng ? `<span class="text-red-600 ml-1">(불량 ${s.ng})</span>` : '(정상)'}</span>
+    </div>
+  `).join('');
+  document.getElementById('retroExcelPreviewBox').classList.remove('hidden');
 }
 
 function cancelRetroExcelImport() {
