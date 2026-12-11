@@ -149,6 +149,18 @@
         </div>
       </div>
 
+      <!-- ★ 중단된 임시저장 복구 안내 배너 -->
+      <div id="resumeDraftBanner" class="hidden bg-amber-50 border-2 border-amber-400 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">💾</span>
+          <p id="resumeDraftText" class="text-xs sm:text-sm font-extrabold text-amber-900 truncate"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="resumeLastDraft()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm">이어서 작성</button>
+          <button onclick="dismissResumeDraftBanner()" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 text-xs font-bold">닫기</button>
+        </div>
+      </div>
+
       <!-- 설비 목록 뷰 -->
       <div id="equipListArea">
         <div class="flex items-center justify-between mb-2">
@@ -193,6 +205,17 @@
               🖼️ 사진 접기
             </button>
           </div>
+        </div>
+
+        <!-- ★ 중간저장(임시저장) 상태 배너 -->
+        <div id="draftStatusBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
+            <span>💾</span>
+            <span id="draftStatusText">임시저장됨</span>
+          </div>
+          <button type="button" onclick="discardCurrentDraft()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-amber-300 text-[11px] font-bold">
+            🗑️ 임시저장 초기화
+          </button>
         </div>
 
         <!-- ★ 과거 이력 수정 모드 안내 배너 (확인자 수정 포함) -->
@@ -260,7 +283,7 @@
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
           <div>
             <label class="block text-sm font-extrabold text-slate-700 mb-1">📝 전체 특기사항 (이상 발생 시 공무 연락 내용 등)</label>
-            <textarea id="generalNoteInput" rows="2" placeholder="특기사항이나 다음 조에 전달할 내용을 입력하세요." class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+            <textarea id="generalNoteInput" rows="2" oninput="saveInspectDraft(false)" placeholder="특기사항이나 다음 조에 전달할 내용을 입력하세요." class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
           </div>
 
           <!-- ★ 작업자 전자서명 -->
@@ -276,8 +299,11 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <div id="inspectSummaryPill" class="text-xs font-bold text-slate-600"></div>
-            <div class="flex gap-2 w-full sm:w-auto">
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
               <button onclick="closeInspectForm()" class="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm">취소</button>
+              <button type="button" onclick="saveInspectDraft(true)" class="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-sm">
+                📝 중간저장
+              </button>
               <button onclick="saveInspectionRecord()" class="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md">
                 💾 점검 결과 저장
               </button>
@@ -325,10 +351,32 @@
             </select>
           </div>
 
+          <!-- ★ TV 자동 순환 컨트롤 -->
+          <div class="flex items-center gap-1.5 bg-slate-800/90 px-2 py-1 rounded-lg border border-slate-700">
+            <select id="dashAutoSlideMode" onchange="onDashAutoSlideSettingChange()" title="순환 방식" class="bg-slate-900 border border-slate-700 text-white rounded px-1.5 py-1 text-[11px] font-bold">
+              <option value="MODE">일별↔월별</option>
+              <option value="LINE">라인별 순환</option>
+              <option value="BOTH">일·월+라인</option>
+            </select>
+            <select id="dashAutoSlideSec" onchange="onDashAutoSlideSettingChange()" title="전환 간격" class="bg-slate-900 border border-slate-700 text-white rounded px-1.5 py-1 text-[11px] font-bold">
+              <option value="15">15초</option>
+              <option value="30" selected>30초</option>
+              <option value="60">60초</option>
+            </select>
+            <button onclick="toggleDashAutoSlide()" id="autoSlideBtn" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-extrabold transition">
+              🔄 자동순환
+            </button>
+          </div>
+
           <button onclick="toggleTvMode()" id="tvModeBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">
             🖥️ TV 전체화면
           </button>
         </div>
+      </div>
+
+      <!-- ★ 자동 순환 진행 바 -->
+      <div id="dashAutoSlideBarWrap" class="hidden w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+        <div id="dashAutoSlideBar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-1000 ease-linear" style="width:100%"></div>
       </div>
 
       <!-- KPI 요약 카드 -->
@@ -511,7 +559,8 @@
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-extrabold text-sm text-slate-800">1. 설비 기본 정보</h3>
-                <div class="flex gap-1.5">
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="openCloneEquipModal(adminDraftEquip.id)" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">📋 복제(호기추가)</button>
                   <button onclick="openSingleQrModal(adminDraftEquip.id)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">📱 QR코드</button>
                   <button onclick="deleteCurrentEquipment()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">삭제</button>
                   <button onclick="saveAdminEquipment()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">💾 변경사항 저장</button>
@@ -991,6 +1040,65 @@
     </div>
   </div>
 
+  <!-- ===================== 모달 10: 설비 복제 (동일 항목 호기 일괄 추가) ===================== -->
+  <div id="cloneEquipModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-900">📋 설비 복제 (동일 항목 다중 호기 추가)</h3>
+        <button onclick="closeModal('cloneEquipModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-900 space-y-1">
+        <p class="font-extrabold">원본 설비: <span id="cloneOriginName" class="text-indigo-700"></span></p>
+        <p>점검항목·규격·판정기준·공장/라인/차종을 그대로 복사해 여러 호기를 한 번에 생성합니다.</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">기본 설비명</label>
+          <input type="text" id="cloneBaseName" oninput="updateClonePreview()" placeholder="예: FEM 조립기" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">시작 호기</label>
+            <input type="number" id="cloneStartNo" value="2" min="1" max="99" oninput="updateClonePreview()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-bold text-center" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">끝 호기</label>
+            <input type="number" id="cloneEndNo" value="4" min="1" max="99" oninput="updateClonePreview()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-bold text-center" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">접미어</label>
+            <input type="text" id="cloneSuffix" value="호기" oninput="updateClonePreview()" placeholder="호기, 번 등" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-bold text-center" />
+          </div>
+        </div>
+
+        <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-700">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="cloneCopyPhoto" checked class="w-4 h-4 accent-indigo-600" />
+            설비 사진 및 점검 부위 번호 핀 위치 함께 복제
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-indigo-800">
+            <input type="checkbox" id="cloneRenameOrigin" onchange="updateClonePreview()" class="w-4 h-4 accent-indigo-600" />
+            원본 설비 이름도 <span id="cloneOriginRenamePreview" class="underline">1호기</span>로 함께 변경
+          </label>
+        </div>
+
+        <div class="space-y-1.5">
+          <p class="text-xs font-bold text-slate-500">생성될 설비 미리보기 (<span id="clonePreviewCount" class="text-indigo-600">0</span>대)</p>
+          <div id="clonePreviewChips" class="flex flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl min-h-[44px]"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('cloneEquipModal')" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-bold">취소</button>
+        <button onclick="executeCloneEquipment()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow">
+          🚀 일괄 복제 생성
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl"></div>
 
@@ -1071,7 +1179,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (params.get('eq')) pendingQrEquipId = params.get('eq');
 
   // 전자서명 캔버스 바인딩
-  initSignaturePad('workerSigCanvas');
+  initSignaturePad('workerSigCanvas', () => { if (activeInspectEquipId) saveInspectDraft(false); });
   initSignaturePad('confirmerSigCanvas');
 
   loadLocalData();
@@ -1344,7 +1452,7 @@ async function removeScopeOption(key, idx) {
 // =========================================================================
 // 전자서명 (Canvas) 유틸
 // =========================================================================
-function initSignaturePad(canvasId) {
+function initSignaturePad(canvasId, onEndCallback = null) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -1381,7 +1489,7 @@ function initSignaturePad(canvasId) {
     ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
   };
-  const end = () => { drawing = false; };
+  const end = () => { if (drawing) { drawing = false; if (onEndCallback) onEndCallback(); } };
 
   canvas.addEventListener('mousedown', start);
   canvas.addEventListener('mousemove', move);
@@ -1557,8 +1665,9 @@ function switchTab(tab) {
       btn.className = 'tab-btn px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white';
     }
   });
-  if (tab === 'inspect') renderEquipGrid();
-  if (tab === 'dashboard') renderDashboard();
+  if (tab === 'inspect') { pauseDashAutoSlideIfNeeded(); renderEquipGrid(); }
+  if (tab === 'dashboard') { renderDashboard(); resumeDashAutoSlideIfNeeded(); }
+  if (tab !== 'dashboard' && tab !== 'inspect') pauseDashAutoSlideIfNeeded();
   if (tab === 'history') { populateHistoryEquipFilter(); renderHistory(); populateTrendItemFilter(); }
   if (tab === 'admin') renderAdminEquipList();
 }
@@ -1647,8 +1756,13 @@ function renderEquipGrid() {
     const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
     if (rec) doneCount++;
 
-    let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">미점검</span>`;
-    let borderClass = 'border-slate-200 hover:border-blue-400';
+    const hasDraft = !!loadInspectDraft(eq.id, date, shift);
+    let statusBadge = hasDraft
+      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">📝 임시저장</span>`
+      : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">미점검</span>`;
+    let borderClass = hasDraft
+      ? 'border-amber-300 bg-amber-50/30 hover:border-amber-500'
+      : 'border-slate-200 hover:border-blue-400';
     if (rec) {
       if (rec.hasNG) {
         statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">⚠️ 이상발생</span>`;
@@ -1686,6 +1800,7 @@ function renderEquipGrid() {
   }).join('');
 
   document.getElementById('todayProgressText').textContent = `${date} (${shift}) 완료 ${doneCount}/${list.length}`;
+  checkResumeDraftBanner();
 }
 
 function openInspectForm(eqId) {
@@ -1717,6 +1832,32 @@ function openInspectForm(eqId) {
   document.getElementById('generalNoteInput').value = existing?.generalNote || '';
   if (existing?.worker) document.getElementById('workerName').value = existing.worker;
   sigPads['workerSigCanvas']?.loadDataURL(existing?.workerSig || null);
+
+  // ★ 임시저장(중간저장) 데이터 자동 복구
+  const savedDraft = loadInspectDraft(eq.id, date, shift);
+  if (savedDraft) {
+    if (savedDraft.results) {
+      Object.keys(savedDraft.results).forEach(k => {
+        if (draftResults[k]) draftResults[k] = { ...draftResults[k], ...savedDraft.results[k] };
+      });
+    }
+    if (typeof savedDraft.generalNote === 'string') {
+      document.getElementById('generalNoteInput').value = savedDraft.generalNote;
+    }
+    if (savedDraft.worker) {
+      document.getElementById('workerName').value = savedDraft.worker;
+    }
+    if (savedDraft.workerSig) {
+      sigPads['workerSigCanvas']?.loadDataURL(savedDraft.workerSig);
+    }
+    updateDraftStatusBanner(savedDraft.savedAt, true);
+    showToast('📝 임시저장된 점검 내용을 불러왔습니다.');
+  } else {
+    updateDraftStatusBanner(null, false);
+  }
+  try {
+    localStorage.setItem('cs_last_active_draft', JSON.stringify({ eqId: eq.id, date, shift }));
+  } catch (e) {}
 
   document.getElementById('formEquipTitle').textContent = eq.name;
   document.getElementById('formEquipMeta').textContent =
@@ -1780,6 +1921,8 @@ function closeInspectForm() {
   const wasHistory = editingFromHistory;
   editingFromHistory = false;
   activeInspectEquipId = null;
+  localStorage.removeItem('cs_last_active_draft');
+  updateDraftStatusBanner(null, false);
   document.getElementById('editHistoryModeBanner').classList.add('hidden');
   document.getElementById('inspectFormArea').classList.add('hidden');
   document.getElementById('equipListArea').classList.remove('hidden');
@@ -2096,6 +2239,7 @@ function setOXResult(itemId, val, status) {
   activePinItemId = itemId;
   renderInspectPins();
   renderInspectItems();
+  saveInspectDraft(false);
 }
 
 function setNumericResult(itemId, rawVal) {
@@ -2142,11 +2286,13 @@ function setNumericResult(itemId, rawVal) {
   const extraEl = document.getElementById(`extra_${itemId}`);
   if (extraEl && st === 'NG') extraEl.classList.remove('hidden');
   updateInspectSummaryPill();
+  saveInspectDraft(false);
 }
 
 function setItemNote(itemId, val) {
   if (!draftResults[itemId]) draftResults[itemId] = { itemId, value: '', status: '', note: '', ngPhoto: null };
   draftResults[itemId].note = val;
+  saveInspectDraft(false);
 }
 
 async function handleNGPhotoUpload(itemId, event) {
@@ -2158,6 +2304,7 @@ async function handleNGPhotoUpload(itemId, event) {
     if (!draftResults[itemId]) draftResults[itemId] = { itemId, value: '', status: '', note: '', ngPhoto: null };
     draftResults[itemId].ngPhoto = dataUrl;
     renderInspectItems();
+    saveInspectDraft(false);
     showToast('✓ 현장 사진이 첨부되었습니다.');
   } catch (e) {
     alert('사진 처리 실패: ' + e.message);
@@ -2167,6 +2314,7 @@ async function handleNGPhotoUpload(itemId, event) {
 function removeNGPhoto(itemId) {
   if (draftResults[itemId]) draftResults[itemId].ngPhoto = null;
   renderInspectItems();
+  saveInspectDraft(false);
 }
 
 function markAllOK() {
@@ -2179,6 +2327,7 @@ function markAllOK() {
   });
   renderInspectPins();
   renderInspectItems();
+  saveInspectDraft(false);
   showToast('미입력 O/X 항목이 정상(○)으로 처리되었습니다.');
 }
 
@@ -2263,6 +2412,7 @@ async function saveInspectionRecord() {
 
   try {
     await persistRecord(rec);
+    clearInspectDraft(eq.id, date, shift);
     // ★ 불량 발생 시 Teams 자동 알림
     if (hasNG && appSettings.teamsWebhook) {
       const ngSummary = resultsArr.filter(r => r.status === 'NG')
@@ -2526,6 +2676,253 @@ function jumpToInspect(eqId, date, shift) {
   document.getElementById('inspectShift').value = shift;
   switchTab('inspect');
   openInspectForm(eqId);
+}
+
+// =========================================================================
+// ★ 중간저장 (임시저장 / 자동 복구) 유틸
+// =========================================================================
+function getDraftKey(eqId, date, shift) {
+  return `cs_draft_${eqId}_${date}_${shift}`;
+}
+
+function loadInspectDraft(eqId, date, shift) {
+  try {
+    const raw = localStorage.getItem(getDraftKey(eqId, date, shift));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearInspectDraft(eqId, date, shift) {
+  try {
+    localStorage.removeItem(getDraftKey(eqId, date, shift));
+    localStorage.removeItem('cs_last_active_draft');
+  } catch (e) {}
+}
+
+function saveInspectDraft(manualToast = false) {
+  if (!activeInspectEquipId) return;
+  const date = document.getElementById('inspectDate').value;
+  const shift = document.getElementById('inspectShift').value;
+  const key = getDraftKey(activeInspectEquipId, date, shift);
+  const nowIso = new Date().toISOString();
+
+  const payload = {
+    eqId: activeInspectEquipId,
+    date,
+    shift,
+    worker: document.getElementById('workerName').value.trim(),
+    generalNote: document.getElementById('generalNoteInput').value,
+    workerSig: sigPads['workerSigCanvas']?.toDataURL() || null,
+    results: draftResults,
+    savedAt: nowIso
+  };
+
+  try {
+    localStorage.setItem(key, JSON.stringify(payload));
+    localStorage.setItem('cs_last_active_draft', JSON.stringify({ eqId: activeInspectEquipId, date, shift }));
+    updateDraftStatusBanner(nowIso, false);
+    if (manualToast) showToast('📝 중간저장 완료! 나중에 이어서 작성할 수 있습니다.');
+  } catch (e) {
+    // 용량 초과 시 사진/서명 제외하고 수치·O/X·메모만 안전 저장
+    try {
+      const lightResults = {};
+      Object.keys(draftResults).forEach(k => {
+        lightResults[k] = { ...draftResults[k], ngPhoto: null, afterPhoto: null };
+      });
+      payload.results = lightResults;
+      payload.workerSig = null;
+      localStorage.setItem(key, JSON.stringify(payload));
+      updateDraftStatusBanner(nowIso, false);
+      if (manualToast) showToast('📝 중간저장 완료 (용량 절약을 위해 사진은 최종 저장 시 첨부해 주세요)');
+    } catch (e2) {
+      if (manualToast) showToast('⚠️ 브라우저 용량 부족으로 임시저장에 실패했습니다.');
+    }
+  }
+}
+
+function updateDraftStatusBanner(isoStr, restored = false) {
+  const banner = document.getElementById('draftStatusBanner');
+  const textEl = document.getElementById('draftStatusText');
+  if (!banner || !textEl) return;
+  if (!isoStr) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const t = new Date(isoStr).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  textEl.textContent = restored
+    ? `임시저장 복구됨 (${t} 저장본)`
+    : `자동 중간저장됨 (${t})`;
+  banner.classList.remove('hidden');
+}
+
+function discardCurrentDraft() {
+  if (!activeInspectEquipId) return;
+  if (!confirm('임시저장된 내용을 삭제하고 원래 상태로 되돌릴까요?')) return;
+  const date = document.getElementById('inspectDate').value;
+  const shift = document.getElementById('inspectShift').value;
+  clearInspectDraft(activeInspectEquipId, date, shift);
+  openInspectForm(activeInspectEquipId);
+  showToast('🗑️ 임시저장이 초기화되었습니다.');
+}
+
+function checkResumeDraftBanner() {
+  const banner = document.getElementById('resumeDraftBanner');
+  const textEl = document.getElementById('resumeDraftText');
+  if (!banner || !textEl) return;
+
+  try {
+    const raw = localStorage.getItem('cs_last_active_draft');
+    if (!raw) { banner.classList.add('hidden'); return; }
+    const info = JSON.parse(raw);
+    const eq = equipments.find(e => e.id === info.eqId);
+    const draft = loadInspectDraft(info.eqId, info.date, info.shift);
+    if (!eq || !draft) {
+      localStorage.removeItem('cs_last_active_draft');
+      banner.classList.add('hidden');
+      return;
+    }
+    textEl.textContent = `작성 중이던 임시저장 점검표: ${eq.name} (${info.date} · ${info.shift})`;
+    banner.classList.remove('hidden');
+  } catch (e) {
+    banner.classList.add('hidden');
+  }
+}
+
+function resumeLastDraft() {
+  try {
+    const info = JSON.parse(localStorage.getItem('cs_last_active_draft') || 'null');
+    if (!info) return;
+    document.getElementById('inspectDate').value = info.date;
+    document.getElementById('inspectShift').value = info.shift;
+    document.getElementById('resumeDraftBanner').classList.add('hidden');
+    openInspectForm(info.eqId);
+  } catch (e) {}
+}
+
+function dismissResumeDraftBanner() {
+  localStorage.removeItem('cs_last_active_draft');
+  document.getElementById('resumeDraftBanner').classList.add('hidden');
+}
+
+// =========================================================================
+// ★ TV 현황판 자동 순환 (Auto-Slide)
+// =========================================================================
+let dashAutoSlideEnabled = false;
+let dashAutoSlideTimer = null;
+let dashAutoSlideRemain = 30;
+let dashAutoSlideTotal = 30;
+
+function toggleDashAutoSlide() {
+  dashAutoSlideEnabled = !dashAutoSlideEnabled;
+  if (dashAutoSlideEnabled) {
+    startDashAutoSlideTimer();
+    showToast('🔄 현황판 자동 순환이 시작되었습니다.');
+  } else {
+    stopDashAutoSlideTimer();
+    showToast('⏸️ 현황판 자동 순환이 중지되었습니다.');
+  }
+  updateDashAutoSlideUI();
+}
+
+function onDashAutoSlideSettingChange() {
+  if (dashAutoSlideEnabled) {
+    startDashAutoSlideTimer();
+  }
+  updateDashAutoSlideUI();
+}
+
+function startDashAutoSlideTimer() {
+  stopDashAutoSlideTimer();
+  dashAutoSlideTotal = Number(document.getElementById('dashAutoSlideSec')?.value || 30);
+  dashAutoSlideRemain = dashAutoSlideTotal;
+  updateDashAutoSlideUI();
+
+  dashAutoSlideTimer = setInterval(() => {
+    dashAutoSlideRemain--;
+    if (dashAutoSlideRemain <= 0) {
+      stepDashAutoSlide();
+      dashAutoSlideRemain = dashAutoSlideTotal;
+    }
+    updateDashAutoSlideUI();
+  }, 1000);
+}
+
+function stopDashAutoSlideTimer() {
+  if (dashAutoSlideTimer) {
+    clearInterval(dashAutoSlideTimer);
+    dashAutoSlideTimer = null;
+  }
+}
+
+function pauseDashAutoSlideIfNeeded() {
+  if (dashAutoSlideTimer) stopDashAutoSlideTimer();
+}
+
+function resumeDashAutoSlideIfNeeded() {
+  if (dashAutoSlideEnabled && !dashAutoSlideTimer) {
+    startDashAutoSlideTimer();
+  }
+}
+
+function updateDashAutoSlideUI() {
+  const btn = document.getElementById('autoSlideBtn');
+  const barWrap = document.getElementById('dashAutoSlideBarWrap');
+  const bar = document.getElementById('dashAutoSlideBar');
+  if (!btn || !barWrap || !bar) return;
+
+  if (dashAutoSlideEnabled) {
+    btn.className = 'px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition';
+    btn.textContent = `⏸️ 순환중 (${dashAutoSlideRemain}s)`;
+    barWrap.classList.remove('hidden');
+    const pct = Math.max(0, Math.min(100, (dashAutoSlideRemain / Math.max(1, dashAutoSlideTotal)) * 100));
+    bar.style.width = `${pct}%`;
+  } else {
+    btn.className = 'px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-extrabold transition';
+    btn.textContent = '🔄 자동순환';
+    barWrap.classList.add('hidden');
+  }
+}
+
+function getCyclableLines() {
+  const p = document.getElementById('filterPlant').value;
+  const c = document.getElementById('filterCar').value;
+  const activeLines = appSettings.lines.filter(line =>
+    equipments.some(eq =>
+      (eq.line || 'FEM') === line &&
+      (p === 'ALL' || (eq.plant || '화성공장') === p) &&
+      (c === 'ALL' || (eq.carModel || 'SW') === c)
+    )
+  );
+  const base = activeLines.length ? activeLines : appSettings.lines;
+  return base.length > 1 ? ['ALL', ...base] : ['ALL', ...base];
+}
+
+function stepDashAutoSlide() {
+  const slideMode = document.getElementById('dashAutoSlideMode')?.value || 'MODE';
+  const lineSel = document.getElementById('filterLine');
+
+  if (slideMode === 'MODE') {
+    setDashMode(dashMode === 'daily' ? 'monthly' : 'daily');
+    return;
+  }
+
+  const lines = getCyclableLines();
+  const curIdx = lines.indexOf(lineSel.value);
+  const nextLine = lines[(curIdx + 1) % lines.length];
+
+  if (slideMode === 'LINE') {
+    lineSel.value = nextLine;
+    renderDashboard();
+  } else if (slideMode === 'BOTH') {
+    if (dashMode === 'daily') {
+      setDashMode('monthly');
+    } else {
+      lineSel.value = nextLine;
+      setDashMode('daily');
+    }
+  }
 }
 
 function toggleTvMode() {
@@ -3304,6 +3701,7 @@ function renderAdminEquipList() {
           <p class="text-[11px] text-slate-500">${escapeHtml(eq.plant || '화성공장')}·${escapeHtml(eq.line || 'FEM')}·${escapeHtml(eq.carModel || 'SW')} | 항목 ${(eq.items || []).length}개 ${eq.photo ? '📷' : ''}</p>
         </div>
         <div class="flex gap-1 shrink-0" onclick="event.stopPropagation()">
+          <button onclick="openCloneEquipModal('${eq.id}')" title="동일 점검항목으로 호기 추가" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold">복제</button>
           <button onclick="openSingleQrModal('${eq.id}')" class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">QR</button>
           <button onclick="moveEquipOrder('${eq.id}', -1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▲</button>
           <button onclick="moveEquipOrder('${eq.id}', 1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▼</button>
@@ -3526,6 +3924,117 @@ async function deleteCurrentEquipment() {
   document.getElementById('adminEditorEmpty').classList.remove('hidden');
   renderAll();
   showToast('설비가 삭제되었습니다.');
+}
+
+// =========================================================================
+// ★ 설비 복제 (동일 점검항목 다중 호기 추가)
+// =========================================================================
+let cloningEquipId = null;
+
+function openCloneEquipModal(eqId) {
+  const eq = equipments.find(e => e.id === eqId);
+  if (!eq) return;
+  cloningEquipId = eqId;
+
+  // 기존 이름 끝의 "1호기", "#1" 등 제거해 기본 명칭 추출
+  const cleanBase = (eq.name || '').replace(/\s*#?\d+\s*(호기|번|호)?$/, '').trim() || eq.name;
+  document.getElementById('cloneOriginName').textContent = `${eq.name} (항목 ${(eq.items || []).length}개)`;
+  document.getElementById('cloneBaseName').value = cleanBase;
+  document.getElementById('cloneStartNo').value = 2;
+  document.getElementById('cloneEndNo').value = 4;
+  document.getElementById('cloneSuffix').value = '호기';
+  document.getElementById('cloneCopyPhoto').checked = true;
+  document.getElementById('cloneRenameOrigin').checked = !/\d+\s*(호기|번|호)?$/.test(eq.name || '');
+
+  updateClonePreview();
+  document.getElementById('cloneEquipModal').classList.remove('hidden');
+}
+
+function getCloneTargetNames() {
+  const base = document.getElementById('cloneBaseName').value.trim();
+  const s = parseInt(document.getElementById('cloneStartNo').value, 10);
+  const e = parseInt(document.getElementById('cloneEndNo').value, 10);
+  const suffix = document.getElementById('cloneSuffix').value.trim();
+  if (!base || isNaN(s) || isNaN(e) || s > e) return [];
+  const count = Math.min(e - s + 1, 30); // 안전상 1회 최대 30대
+  const names = [];
+  for (let i = 0; i < count; i++) {
+    names.push(`${base} ${s + i}${suffix}`);
+  }
+  return names;
+}
+
+function updateClonePreview() {
+  const base = document.getElementById('cloneBaseName').value.trim() || '설비';
+  const suffix = document.getElementById('cloneSuffix').value.trim();
+  const originRenameEl = document.getElementById('cloneOriginRenamePreview');
+  if (originRenameEl) originRenameEl.textContent = `"${base} 1${suffix}"`;
+
+  const names = getCloneTargetNames();
+  document.getElementById('clonePreviewCount').textContent = names.length;
+  const box = document.getElementById('clonePreviewChips');
+  box.innerHTML = names.length
+    ? names.map(n => `<span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-extrabold">${escapeHtml(n)}</span>`).join('')
+    : `<span class="text-xs text-slate-400">시작 호기가 끝 호기보다 작거나 같아야 합니다.</span>`;
+}
+
+async function executeCloneEquipment() {
+  const origin = equipments.find(e => e.id === cloningEquipId);
+  if (!origin) return;
+
+  const names = getCloneTargetNames();
+  if (!names.length) {
+    alert('생성할 설비명과 호기 범위를 올바르게 입력하세요.');
+    return;
+  }
+
+  const copyPhoto = document.getElementById('cloneCopyPhoto').checked;
+  const renameOrigin = document.getElementById('cloneRenameOrigin').checked;
+  const base = document.getElementById('cloneBaseName').value.trim();
+  const suffix = document.getElementById('cloneSuffix').value.trim();
+
+  if (renameOrigin) {
+    const updatedOrigin = JSON.parse(JSON.stringify(origin));
+    updatedOrigin.name = `${base} 1${suffix}`;
+    updatedOrigin.updatedAt = new Date().toISOString();
+    await persistEquipment(updatedOrigin);
+  }
+
+  const baseOrder = origin.order ?? equipments.length;
+  let lastCreatedId = null;
+
+  for (let i = 0; i < names.length; i++) {
+    const cloned = JSON.parse(JSON.stringify(origin));
+    cloned.id = uid('eq');
+    cloned.name = names[i];
+    cloned.order = baseOrder + (i + 1) * 0.01;
+    cloned.updatedAt = new Date().toISOString();
+    if (!copyPhoto) {
+      cloned.photo = null;
+    }
+    cloned.items = (cloned.items || []).map((it, idx) => ({
+      ...it,
+      id: uid('it'),
+      no: idx + 1,
+      pin: copyPhoto ? (it.pin ? { ...it.pin } : null) : null
+    }));
+    await persistEquipment(cloned);
+    lastCreatedId = cloned.id;
+  }
+
+  // 정렬 순서 정수화
+  equipments.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  for (let i = 0; i < equipments.length; i++) {
+    if (equipments[i].order !== i) {
+      equipments[i].order = i;
+      await persistEquipment(equipments[i]);
+    }
+  }
+
+  closeModal('cloneEquipModal');
+  renderAll();
+  if (lastCreatedId) selectAdminEquipment(lastCreatedId);
+  showToast(`✅ ${names.length}대 호기가 일괄 복제 생성되었습니다!`);
 }
 
 // =========================================================================
