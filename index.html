@@ -70,7 +70,7 @@
   <!-- ===================== 상단 헤더 ===================== -->
   <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
     <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+      <div onclick="goHome()" title="초기화면으로 이동" class="flex items-center gap-2 min-w-0 cursor-pointer hover:opacity-85 active:scale-[0.99] transition select-none">
         <span class="bg-blue-600 text-white text-xs font-extrabold px-2 py-1 rounded-md shrink-0">SMART CHECK</span>
         <h1 class="font-bold text-sm sm:text-lg truncate">설비 일상점검 통합 전산관리</h1>
       </div>
@@ -163,8 +163,13 @@
 
       <!-- 설비 목록 뷰 -->
       <div id="equipListArea">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-extrabold text-slate-700">점검할 설비 선택 (<span id="equipCountBadge">0</span>대)</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-extrabold text-slate-700">점검할 설비 선택 (<span id="equipCountBadge">0</span>대)</h2>
+            <button type="button" id="toggleCarGroupBtn" onclick="toggleGroupByCar()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm hover:bg-indigo-700 transition">
+              🚗 차종별 묶기 ON
+            </button>
+          </div>
           <span class="text-xs font-semibold text-slate-500" id="todayProgressText"></span>
         </div>
         <div id="equipGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -1653,8 +1658,51 @@ async function testTeamsWebhook() {
 }
 
 // =========================================================================
-// 탭 전환
+// 탭 전환 & 초기화면 이동 / 차종별 묶기 상태
 // =========================================================================
+let groupByCar = localStorage.getItem('cs_group_by_car') !== 'false';
+const collapsedCarGroups = {};
+
+function goHome() {
+  if (document.body.classList.contains('tv-mode')) {
+    toggleTvMode();
+  }
+  if (activeInspectEquipId) {
+    editingFromHistory = false;
+    activeInspectEquipId = null;
+    updateDraftStatusBanner(null, false);
+    document.getElementById('editHistoryModeBanner').classList.add('hidden');
+    document.getElementById('inspectFormArea').classList.add('hidden');
+    document.getElementById('equipListArea').classList.remove('hidden');
+  }
+  switchTab('inspect');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleGroupByCar() {
+  groupByCar = !groupByCar;
+  localStorage.setItem('cs_group_by_car', String(groupByCar));
+  updateCarGroupBtnUI();
+  renderEquipGrid();
+}
+
+function updateCarGroupBtnUI() {
+  const btn = document.getElementById('toggleCarGroupBtn');
+  if (!btn) return;
+  if (groupByCar) {
+    btn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm hover:bg-indigo-700 transition';
+    btn.textContent = '🚗 차종별 묶기 ON';
+  } else {
+    btn.className = 'px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-300 transition';
+    btn.textContent = '🚗 차종별 묶기 OFF';
+  }
+}
+
+function toggleCarGroupCollapse(carKey) {
+  collapsedCarGroups[carKey] = !collapsedCarGroups[carKey];
+  renderEquipGrid();
+}
+
 function switchTab(tab) {
   ['inspect', 'dashboard', 'history', 'admin'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
@@ -1734,7 +1782,53 @@ function onInspectFilterChange() {
   else renderEquipGrid();
 }
 
+function buildEquipCardHtml(eq, date, shift) {
+  const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
+  const hasDraft = !!loadInspectDraft(eq.id, date, shift);
+  let statusBadge = hasDraft
+    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">📝 임시저장</span>`
+    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">미점검</span>`;
+  let borderClass = hasDraft
+    ? 'border-amber-300 bg-amber-50/30 hover:border-amber-500'
+    : 'border-slate-200 hover:border-blue-400';
+  if (rec) {
+    if (rec.hasNG) {
+      statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">⚠️ 이상발생</span>`;
+      borderClass = 'border-red-300 bg-red-50/30 hover:border-red-500';
+    } else {
+      statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">✓ 점검완료</span>`;
+      borderClass = 'border-emerald-300 bg-emerald-50/20 hover:border-emerald-500';
+    }
+  }
+
+  const pinCount = (eq.items || []).filter(i => i.pin).length;
+  const thumb = eq.photo
+    ? `<img src="${eq.photo}" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0" />`
+    : `<div class="w-16 h-16 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl shrink-0">🏭</div>`;
+
+  return `
+    <div onclick="openInspectForm('${eq.id}')" class="cursor-pointer bg-white rounded-xl p-3.5 border-2 ${borderClass} shadow-sm transition flex items-center gap-3">
+      ${thumb}
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-1">
+          <h3 class="font-extrabold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(eq.name)}</h3>
+          ${statusBadge}
+        </div>
+        <div class="flex flex-wrap gap-1 mt-1">
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(eq.plant || '화성공장')}</span>
+          <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${escapeHtml(eq.line || 'FEM')}</span>
+          <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(eq.carModel || 'SW')}</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1 truncate">
+          항목 ${(eq.items || []).length}개 · 핀 ${pinCount}개 ${rec ? `· ${escapeHtml(rec.worker || '-')}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+}
+
 function renderEquipGrid() {
+  updateCarGroupBtnUI();
   const list = getScopedEquipments();
   const grid = document.getElementById('equipGrid');
   const empty = document.getElementById('emptyEquipState');
@@ -1744,6 +1838,7 @@ function renderEquipGrid() {
     grid.innerHTML = '';
     empty.classList.remove('hidden');
     document.getElementById('todayProgressText').textContent = '';
+    checkResumeDraftBanner();
     return;
   }
   empty.classList.add('hidden');
@@ -1752,52 +1847,51 @@ function renderEquipGrid() {
   const shift = document.getElementById('inspectShift').value;
 
   let doneCount = 0;
-  grid.innerHTML = list.map(eq => {
-    const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
-    if (rec) doneCount++;
+  list.forEach(eq => {
+    if (records.some(r => r.id === `${eq.id}_${date}_${shift}`)) doneCount++;
+  });
 
-    const hasDraft = !!loadInspectDraft(eq.id, date, shift);
-    let statusBadge = hasDraft
-      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">📝 임시저장</span>`
-      : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">미점검</span>`;
-    let borderClass = hasDraft
-      ? 'border-amber-300 bg-amber-50/30 hover:border-amber-500'
-      : 'border-slate-200 hover:border-blue-400';
-    if (rec) {
-      if (rec.hasNG) {
-        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">⚠️ 이상발생</span>`;
-        borderClass = 'border-red-300 bg-red-50/30 hover:border-red-500';
-      } else {
-        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">✓ 점검완료</span>`;
-        borderClass = 'border-emerald-300 bg-emerald-50/20 hover:border-emerald-500';
-      }
-    }
+  if (groupByCar) {
+    grid.className = 'space-y-4';
+    const groups = new Map();
+    list.forEach(eq => {
+      const car = eq.carModel || '공용';
+      if (!groups.has(car)) groups.set(car, []);
+      groups.get(car).push(eq);
+    });
 
-    const pinCount = (eq.items || []).filter(i => i.pin).length;
-    const thumb = eq.photo
-      ? `<img src="${eq.photo}" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0" />`
-      : `<div class="w-16 h-16 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl shrink-0">🏭</div>`;
-
-    return `
-      <div onclick="openInspectForm('${eq.id}')" class="cursor-pointer bg-white rounded-xl p-3.5 border-2 ${borderClass} shadow-sm transition flex items-center gap-3">
-        ${thumb}
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-1">
-            <h3 class="font-extrabold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(eq.name)}</h3>
-            ${statusBadge}
+    grid.innerHTML = [...groups.entries()].map(([car, eqs]) => {
+      let grpDone = 0, grpNg = 0;
+      eqs.forEach(eq => {
+        const rec = records.find(r => r.id === `${eq.id}_${date}_${shift}`);
+        if (rec) {
+          grpDone++;
+          if (rec.hasNG) grpNg++;
+        }
+      });
+      const isCollapsed = !!collapsedCarGroups[car];
+      const safeCarAttr = escapeHtml(car).replace(/'/g, "\'");
+      return `
+        <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-3 space-y-3">
+          <div onclick="toggleCarGroupCollapse('${safeCarAttr}')" class="cursor-pointer flex flex-wrap items-center justify-between gap-2 select-none">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">🚗 ${escapeHtml(car)}</span>
+              <span class="text-xs font-extrabold text-slate-700">${eqs.length}대</span>
+              <span class="text-xs font-bold ${grpDone === eqs.length ? 'text-emerald-600' : 'text-slate-500'}">완료 ${grpDone}/${eqs.length}</span>
+              ${grpNg ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-extrabold">⚠️ 이상 ${grpNg}</span>` : ''}
+            </div>
+            <span class="text-xs font-bold text-slate-400 px-2 py-0.5 rounded hover:bg-slate-200">${isCollapsed ? '▶ 펼치기' : '▼ 접기'}</span>
           </div>
-          <div class="flex flex-wrap gap-1 mt-1">
-            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(eq.plant || '화성공장')}</span>
-            <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${escapeHtml(eq.line || 'FEM')}</span>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(eq.carModel || 'SW')}</span>
+          <div class="${isCollapsed ? 'hidden' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}">
+            ${eqs.map(eq => buildEquipCardHtml(eq, date, shift)).join('')}
           </div>
-          <p class="text-[11px] text-slate-400 mt-1 truncate">
-            항목 ${(eq.items || []).length}개 · 핀 ${pinCount}개 ${rec ? `· ${escapeHtml(rec.worker || '-')}` : ''}
-          </p>
         </div>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('');
+  } else {
+    grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
+    grid.innerHTML = list.map(eq => buildEquipCardHtml(eq, date, shift)).join('');
+  }
 
   document.getElementById('todayProgressText').textContent = `${date} (${shift}) 완료 ${doneCount}/${list.length}`;
   checkResumeDraftBanner();
@@ -3692,23 +3786,39 @@ function renderAdminEquipList() {
     box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">해당 조건의 설비가 없습니다.</p>`;
     return;
   }
-  box.innerHTML = list.map((eq, idx) => {
-    const active = eq.id === selectedAdminEquipId;
-    return `
-      <div onclick="selectAdminEquipment('${eq.id}')" class="cursor-pointer p-2.5 rounded-lg border transition flex items-center justify-between gap-2 ${active ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200 hover:bg-slate-50'}">
-        <div class="min-w-0">
-          <p class="font-bold text-sm text-slate-900 truncate">${idx + 1}. ${escapeHtml(eq.name)}</p>
-          <p class="text-[11px] text-slate-500">${escapeHtml(eq.plant || '화성공장')}·${escapeHtml(eq.line || 'FEM')}·${escapeHtml(eq.carModel || 'SW')} | 항목 ${(eq.items || []).length}개 ${eq.photo ? '📷' : ''}</p>
-        </div>
-        <div class="flex gap-1 shrink-0" onclick="event.stopPropagation()">
-          <button onclick="openCloneEquipModal('${eq.id}')" title="동일 점검항목으로 호기 추가" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold">복제</button>
-          <button onclick="openSingleQrModal('${eq.id}')" class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">QR</button>
-          <button onclick="moveEquipOrder('${eq.id}', -1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▲</button>
-          <button onclick="moveEquipOrder('${eq.id}', 1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▼</button>
-        </div>
+
+  const groups = new Map();
+  list.forEach(eq => {
+    const car = eq.carModel || '공용';
+    if (!groups.has(car)) groups.set(car, []);
+    groups.get(car).push(eq);
+  });
+
+  box.innerHTML = [...groups.entries()].map(([car, eqs]) => `
+    <div class="space-y-1.5 pb-2">
+      <div class="flex items-center justify-between px-2 py-1 rounded-md bg-indigo-50 border border-indigo-100">
+        <span class="text-[11px] font-extrabold text-indigo-800">🚗 차종: ${escapeHtml(car)}</span>
+        <span class="text-[10px] font-bold text-indigo-600">${eqs.length}대</span>
       </div>
-    `;
-  }).join('');
+      ${eqs.map((eq, idx) => {
+        const active = eq.id === selectedAdminEquipId;
+        return `
+          <div onclick="selectAdminEquipment('${eq.id}')" class="cursor-pointer p-2.5 rounded-lg border transition flex items-center justify-between gap-2 ${active ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200 hover:bg-slate-50'}">
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-slate-900 truncate">${idx + 1}. ${escapeHtml(eq.name)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(eq.plant || '화성공장')}·${escapeHtml(eq.line || 'FEM')} | 항목 ${(eq.items || []).length}개 ${eq.photo ? '📷' : ''}</p>
+            </div>
+            <div class="flex gap-1 shrink-0" onclick="event.stopPropagation()">
+              <button onclick="openCloneEquipModal('${eq.id}')" title="동일 점검항목으로 호기 추가" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold">복제</button>
+              <button onclick="openSingleQrModal('${eq.id}')" class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">QR</button>
+              <button onclick="moveEquipOrder('${eq.id}', -1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▲</button>
+              <button onclick="moveEquipOrder('${eq.id}', 1)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs">▼</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `).join('');
 }
 
 async function moveEquipOrder(eqId, dir) {
