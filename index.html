@@ -288,7 +288,7 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- 2. 실시간 점검 현황판 (PC/TV 모니터용) 탭 -->
+    <!-- 2. 실시간 점검 현황판 (PC/TV 모니터용 - 일별/월별 전환) 탭 -->
     <!-- ===================================================================== -->
     <section id="view-dashboard" class="hidden space-y-4">
       <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
@@ -300,11 +300,31 @@
           <p id="dashSubtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5"></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <input type="date" id="dashDate" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold" />
-          <select id="dashShift" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">
-            <option value="1조">1조</option>
-            <option value="2조">2조</option>
-          </select>
+          <!-- 일별 / 월별 모드 전환 -->
+          <div class="inline-flex bg-slate-800 p-0.5 rounded-lg border border-slate-700">
+            <button onclick="setDashMode('daily')" id="dashModeDailyBtn" class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-blue-600 text-white transition">📅 일별</button>
+            <button onclick="setDashMode('monthly')" id="dashModeMonthlyBtn" class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-300 hover:text-white transition">🗓️ 월별</button>
+          </div>
+
+          <!-- 일별 컨트롤 -->
+          <div id="dashDailyControls" class="flex items-center gap-2">
+            <input type="date" id="dashDate" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            <select id="dashShift" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">
+              <option value="1조">1조</option>
+              <option value="2조">2조</option>
+            </select>
+          </div>
+
+          <!-- 월별 컨트롤 -->
+          <div id="dashMonthlyControls" class="hidden flex items-center gap-2">
+            <input type="month" id="dashMonth" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            <select id="dashMonthlyShift" onchange="renderDashboard()" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">
+              <option value="ALL">전체 (1·2조)</option>
+              <option value="1조">1조만</option>
+              <option value="2조">2조만</option>
+            </select>
+          </div>
+
           <button onclick="toggleTvMode()" id="tvModeBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">
             🖥️ TV 전체화면
           </button>
@@ -314,7 +334,7 @@
       <!-- KPI 요약 카드 -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-          <p class="text-xs font-bold text-slate-500">전체 대상 설비</p>
+          <p id="kpiTotalLabel" class="text-xs font-bold text-slate-500">전체 대상 설비</p>
           <p id="kpiTotal" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</p>
           <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
             <div id="kpiRateBar" class="bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div>
@@ -322,24 +342,40 @@
           <p id="kpiRateText" class="text-[11px] font-bold text-blue-600 mt-1">점검률 0%</p>
         </div>
         <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm">
-          <p class="text-xs font-bold text-emerald-700">점검 완료 (정상)</p>
+          <p id="kpiOkLabel" class="text-xs font-bold text-emerald-700">점검 완료 (정상)</p>
           <p id="kpiOk" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</p>
-          <p class="text-[11px] text-slate-400 mt-1">정상 판정 완료 설비</p>
+          <p id="kpiOkSub" class="text-[11px] text-slate-400 mt-1">정상 판정 완료 설비</p>
         </div>
         <div class="bg-white rounded-xl p-4 border border-amber-200 shadow-sm">
-          <p class="text-xs font-bold text-amber-700">미점검 설비</p>
+          <p id="kpiPendingLabel" class="text-xs font-bold text-amber-700">미점검 설비</p>
           <p id="kpiPending" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</p>
-          <p class="text-[11px] text-slate-400 mt-1">시업 점검 대기 중</p>
+          <p id="kpiPendingSub" class="text-[11px] text-slate-400 mt-1">시업 점검 대기 중</p>
         </div>
         <div class="bg-white rounded-xl p-4 border border-red-200 shadow-sm">
-          <p class="text-xs font-bold text-red-700">이상(불량) / 미조치</p>
+          <p id="kpiNgLabel" class="text-xs font-bold text-red-700">이상(불량) / 미조치</p>
           <p id="kpiNg" class="text-2xl sm:text-3xl font-black text-red-600 mt-1">0</p>
           <p id="kpiOpenAction" class="text-[11px] font-bold text-red-500 mt-1">미조치 건수: 0건</p>
         </div>
       </div>
 
-      <!-- 설비별 실시간 타일 그리드 -->
+      <!-- [일별] 설비별 실시간 타일 그리드 -->
       <div id="dashEquipGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+
+      <!-- [월별] 설비 × 일자 매트릭스 현황판 -->
+      <div id="dashMonthlyMatrixWrap" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-extrabold text-slate-700">📊 월간 설비별 점검 매트릭스 <span class="font-normal text-slate-400">(날짜 칸 클릭 시 해당 점검표로 이동)</span></span>
+          <div class="flex items-center gap-3 font-bold text-[11px]">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span>정상</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-red-500 inline-block"></span>불량</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-200 inline-block"></span>미점검</span>
+            <span class="text-slate-400">(상:1조 / 하:2조)</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <div id="dashMonthlyMatrix"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -1020,6 +1056,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const today = getTodayStr();
   document.getElementById('inspectDate').value = today;
   document.getElementById('dashDate').value = today;
+  document.getElementById('dashMonth').value = today.slice(0, 7);
   document.getElementById('historyMonth').value = today.slice(0, 7);
   document.getElementById('workerName').value = localStorage.getItem('cs_last_worker') || '';
 
@@ -2249,9 +2286,33 @@ async function saveInspectionRecord() {
 }
 
 // =========================================================================
-// 2. 실시간 점검 현황판 (PC/TV 모니터용)
+// 2. 실시간 점검 현황판 (PC/TV 모니터용 - 일별/월별)
 // =========================================================================
+let dashMode = 'daily'; // 'daily' | 'monthly'
+
+function setDashMode(mode) {
+  dashMode = mode;
+  const isMonthly = mode === 'monthly';
+  document.getElementById('dashModeDailyBtn').className = isMonthly
+    ? 'px-2.5 py-1 rounded-md text-xs font-bold text-slate-300 hover:text-white transition'
+    : 'px-2.5 py-1 rounded-md text-xs font-extrabold bg-blue-600 text-white transition';
+  document.getElementById('dashModeMonthlyBtn').className = isMonthly
+    ? 'px-2.5 py-1 rounded-md text-xs font-extrabold bg-blue-600 text-white transition'
+    : 'px-2.5 py-1 rounded-md text-xs font-bold text-slate-300 hover:text-white transition';
+
+  document.getElementById('dashDailyControls').classList.toggle('hidden', isMonthly);
+  document.getElementById('dashMonthlyControls').classList.toggle('hidden', !isMonthly);
+  document.getElementById('dashEquipGrid').classList.toggle('hidden', isMonthly);
+  document.getElementById('dashMonthlyMatrixWrap').classList.toggle('hidden', !isMonthly);
+  renderDashboard();
+}
+
 function renderDashboard() {
+  if (dashMode === 'monthly') renderMonthlyDashboard();
+  else renderDailyDashboard();
+}
+
+function renderDailyDashboard() {
   const list = getScopedEquipments();
   const date = document.getElementById('dashDate').value || getTodayStr();
   const shift = document.getElementById('dashShift').value || '1조';
@@ -2260,7 +2321,14 @@ function renderDashboard() {
   const l = document.getElementById('filterLine').value;
   const c = document.getElementById('filterCar').value;
   document.getElementById('dashSubtitle').textContent =
-    `${date} (${shift}) 기준 · 공장: ${p === 'ALL' ? '전체' : p} · 라인: ${l === 'ALL' ? '전체' : l} · 차종: ${c === 'ALL' ? '전체' : c}`;
+    `[일별] ${date} (${shift}) 기준 · 공장: ${p === 'ALL' ? '전체' : p} · 라인: ${l === 'ALL' ? '전체' : l} · 차종: ${c === 'ALL' ? '전체' : c}`;
+
+  document.getElementById('kpiTotalLabel').textContent = '전체 대상 설비';
+  document.getElementById('kpiOkLabel').textContent = '점검 완료 (정상)';
+  document.getElementById('kpiOkSub').textContent = '정상 판정 완료 설비';
+  document.getElementById('kpiPendingLabel').textContent = '미점검 설비';
+  document.getElementById('kpiPendingSub').textContent = '시업 점검 대기 중';
+  document.getElementById('kpiNgLabel').textContent = '이상(불량) / 미조치';
 
   let okCnt = 0, ngCnt = 0, pendingCnt = 0, openActionCnt = 0;
 
@@ -2275,8 +2343,7 @@ function renderDashboard() {
     } else if (rec.hasNG) {
       ngCnt++;
       const ngItems = (rec.results || []).filter(x => x.status === 'NG');
-      const openItems = ngItems.filter(x => x.actionStatus !== 'DONE');
-      openActionCnt += openItems.length;
+      openActionCnt += ngItems.filter(x => x.actionStatus !== 'DONE').length;
       cardStyle = 'bg-red-50 border-red-400';
       badge = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-red-600 text-white animate-pulse">🚨 이상 (${ngItems.length})</span>`;
       detail = ngItems.map(n => `#${n.no} ${n.item}`).join(', ');
@@ -2288,7 +2355,7 @@ function renderDashboard() {
     }
 
     return `
-      <div onclick="document.getElementById('inspectDate').value='${date}'; document.getElementById('inspectShift').value='${shift}'; switchTab('inspect'); openInspectForm('${eq.id}')"
+      <div onclick="jumpToInspect('${eq.id}', '${date}', '${shift}')"
            class="cursor-pointer rounded-2xl p-4 border-2 ${cardStyle} shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
@@ -2316,6 +2383,149 @@ function renderDashboard() {
 
   document.getElementById('dashEquipGrid').innerHTML = tiles ||
     `<div class="col-span-full bg-white rounded-xl p-10 text-center text-slate-400 font-semibold text-sm">표시할 설비가 없습니다.</div>`;
+}
+
+function renderMonthlyDashboard() {
+  const list = getScopedEquipments();
+  const month = document.getElementById('dashMonth').value || getTodayStr().slice(0, 7);
+  const shiftFilter = document.getElementById('dashMonthlyShift').value || 'ALL';
+  const targetShifts = shiftFilter === 'ALL' ? ['1조', '2조'] : [shiftFilter];
+
+  const [yr, mo] = month.split('-').map(Number);
+  const daysInMonth = new Date(yr, mo, 0).getDate();
+  const todayStr = getTodayStr();
+
+  const p = document.getElementById('filterPlant').value;
+  const l = document.getElementById('filterLine').value;
+  const c = document.getElementById('filterCar').value;
+  document.getElementById('dashSubtitle').textContent =
+    `[월별] ${month} (${shiftFilter === 'ALL' ? '1·2조 전체' : shiftFilter}) · 공장: ${p === 'ALL' ? '전체' : p} · 라인: ${l === 'ALL' ? '전체' : l} · 차종: ${c === 'ALL' ? '전체' : c}`;
+
+  // 경과 평일 수 계산 (목표 점검 건수 산출용)
+  let elapsedWeekdays = 0;
+  const dayMeta = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dStr = `${month}-${String(d).padStart(2, '0')}`;
+    const dow = new Date(yr, mo - 1, d).getDay();
+    const isWknd = dow === 0 || dow === 6;
+    if (!isWknd && dStr <= todayStr) elapsedWeekdays++;
+    dayMeta.push({ d, dStr, isWknd, isToday: dStr === todayStr });
+  }
+
+  // 빠른 조회용 맵
+  const recMap = new Map();
+  records.forEach(r => {
+    if (r.date && r.date.startsWith(month)) recMap.set(r.id, r);
+  });
+
+  let totalDone = 0, totalOk = 0, totalNg = 0, openActionCnt = 0;
+
+  const bodyRows = list.map(eq => {
+    let eqDone = 0, eqNg = 0;
+    const cells = dayMeta.map(({ dStr, isWknd, isToday }) => {
+      const bg = isToday ? 'bg-blue-50/70' : isWknd ? 'bg-slate-50' : '';
+      if (shiftFilter === 'ALL') {
+        const r1 = recMap.get(`${eq.id}_${dStr}_1조`);
+        const r2 = recMap.get(`${eq.id}_${dStr}_2조`);
+        [r1, r2].forEach(r => {
+          if (!r) return;
+          eqDone++; totalDone++;
+          if (r.hasNG) {
+            eqNg++; totalNg++;
+            openActionCnt += (r.results || []).filter(x => x.status === 'NG' && x.actionStatus !== 'DONE').length;
+          } else totalOk++;
+        });
+        const c1 = !r1 ? 'bg-slate-200 hover:bg-slate-300' : r1.hasNG ? 'bg-red-500 hover:bg-red-600' : 'bg-emerald-500 hover:bg-emerald-600';
+        const c2 = !r2 ? 'bg-slate-200 hover:bg-slate-300' : r2.hasNG ? 'bg-red-500 hover:bg-red-600' : 'bg-emerald-500 hover:bg-emerald-600';
+        return `
+          <td class="p-0.5 border border-slate-100 ${bg} text-center align-middle">
+            <div class="flex flex-col gap-0.5 items-center justify-center">
+              <button onclick="jumpToInspect('${eq.id}','${dStr}','1조')" title="${escapeHtml(eq.name)} ${dStr} 1조: ${!r1 ? '미점검' : r1.hasNG ? '불량' : '정상'}" class="w-4 h-2.5 rounded-sm ${c1} transition"></button>
+              <button onclick="jumpToInspect('${eq.id}','${dStr}','2조')" title="${escapeHtml(eq.name)} ${dStr} 2조: ${!r2 ? '미점검' : r2.hasNG ? '불량' : '정상'}" class="w-4 h-2.5 rounded-sm ${c2} transition"></button>
+            </div>
+          </td>
+        `;
+      } else {
+        const r = recMap.get(`${eq.id}_${dStr}_${shiftFilter}`);
+        if (r) {
+          eqDone++; totalDone++;
+          if (r.hasNG) {
+            eqNg++; totalNg++;
+            openActionCnt += (r.results || []).filter(x => x.status === 'NG' && x.actionStatus !== 'DONE').length;
+          } else totalOk++;
+        }
+        const cls = !r ? 'bg-slate-200 text-slate-400 hover:bg-slate-300' : r.hasNG ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-emerald-500 text-white hover:bg-emerald-600';
+        const txt = !r ? '·' : r.hasNG ? '×' : '○';
+        return `
+          <td class="p-0.5 border border-slate-100 ${bg} text-center">
+            <button onclick="jumpToInspect('${eq.id}','${dStr}','${shiftFilter}')" title="${escapeHtml(eq.name)} ${dStr} ${shiftFilter}" class="w-5 h-5 rounded text-[11px] font-extrabold ${cls} transition">${txt}</button>
+          </td>
+        `;
+      }
+    }).join('');
+
+    const expectedEq = Math.max(elapsedWeekdays * targetShifts.length, 1);
+    const eqRate = Math.min(100, Math.round((eqDone / expectedEq) * 100));
+
+    return `
+      <tr class="hover:bg-slate-50/70">
+        <td class="sticky left-0 z-10 bg-white border border-slate-200 px-2.5 py-2 min-w-[150px] max-w-[190px]">
+          <p class="font-extrabold text-xs text-slate-900 truncate">${escapeHtml(eq.name)}</p>
+          <p class="text-[10px] text-slate-400 truncate">${escapeHtml(eq.line || 'FEM')} · ${escapeHtml(eq.carModel || 'SW')}</p>
+        </td>
+        ${cells}
+        <td class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap bg-slate-50">
+          <span class="text-xs font-extrabold ${eqRate >= 90 ? 'text-emerald-600' : eqRate >= 50 ? 'text-blue-600' : 'text-amber-600'}">${eqRate}%</span>
+          ${eqNg ? `<span class="block text-[10px] font-bold text-red-600">불량 ${eqNg}</span>` : `<span class="block text-[10px] text-slate-400">${eqDone}건</span>`}
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  const expectedTotal = list.length * elapsedWeekdays * targetShifts.length;
+  const rate = expectedTotal ? Math.min(100, Math.round((totalDone / expectedTotal) * 100)) : 0;
+  const pendingEst = Math.max(0, expectedTotal - totalDone);
+
+  document.getElementById('kpiTotalLabel').textContent = '월간 총 점검 실시';
+  document.getElementById('kpiTotal').textContent = `${totalDone}건`;
+  document.getElementById('kpiRateBar').style.width = `${rate}%`;
+  document.getElementById('kpiRateText').textContent = `평일 기준 달성률 ${rate}% (목표 ${expectedTotal}건)`;
+
+  document.getElementById('kpiOkLabel').textContent = '월간 정상 완료';
+  document.getElementById('kpiOk').textContent = `${totalOk}건`;
+  document.getElementById('kpiOkSub').textContent = `${month} 정상 판정 합계`;
+
+  document.getElementById('kpiPendingLabel').textContent = '평일 미점검(추정)';
+  document.getElementById('kpiPending').textContent = `${pendingEst}건`;
+  document.getElementById('kpiPendingSub').textContent = `경과 평일 ${elapsedWeekdays}일 기준`;
+
+  document.getElementById('kpiNgLabel').textContent = '월간 불량 / 미조치';
+  document.getElementById('kpiNg').textContent = `${totalNg}건`;
+  document.getElementById('kpiOpenAction').textContent = `미조치 불량 항목: ${openActionCnt}건`;
+
+  const headerCells = dayMeta.map(({ d, isWknd, isToday }) =>
+    `<th class="px-1 py-1.5 border border-slate-200 text-[10px] font-extrabold text-center ${isToday ? 'bg-blue-600 text-white' : isWknd ? 'bg-slate-100 text-rose-500' : 'bg-slate-50 text-slate-600'}">${d}</th>`
+  ).join('');
+
+  document.getElementById('dashMonthlyMatrix').innerHTML = list.length ? `
+    <table class="w-full border-collapse text-left">
+      <thead>
+        <tr>
+          <th class="sticky left-0 z-20 bg-slate-100 border border-slate-200 px-2.5 py-2 text-xs font-extrabold text-slate-700">설비명</th>
+          ${headerCells}
+          <th class="bg-slate-100 border border-slate-200 px-2 py-2 text-[11px] font-extrabold text-slate-700 text-center">달성률</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  ` : `<div class="py-10 text-center text-slate-400 font-semibold text-sm">표시할 설비가 없습니다.</div>`;
+}
+
+function jumpToInspect(eqId, date, shift) {
+  document.getElementById('inspectDate').value = date;
+  document.getElementById('inspectShift').value = shift;
+  switchTab('inspect');
+  openInspectForm(eqId);
 }
 
 function toggleTvMode() {
