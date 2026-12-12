@@ -796,7 +796,7 @@
           차종 추가 시 기본 설비 5종 자동 생성
         </label>
         <p class="text-[11px] text-indigo-700 pl-6">
-          쿨링 서브조립기 · SCC서브조립기 · FEM 조립기 1호기 · FEM 조정기 · FEM 상차 (현재 선택된 공장·라인 기준, 전체일 경우 화성공장·FEM으로 등록)
+          쿨링 서브조립기 · SCC서브조립기 · FEM 조립기 1호기 · FEM 조정기 · FEM 상차 (현재 등록된 SW 설비의 점검항목을 그대로 복사, 미등록 시 기본 양식 적용)
         </p>
       </div>
       <div class="flex justify-end">
@@ -1486,6 +1486,38 @@ function getDefaultCarEquipTemplates() {
   ];
 }
 
+function findRegisteredSwTemplate(targetName, plant, line) {
+  const norm = s => String(s || '').replace(/\s+/g, '').toUpperCase();
+  const stripUnit = s => norm(s).replace(/#?\d+(호기|번|호)?$/, '');
+
+  const swEquips = equipments.filter(e => (e.carModel || '').toUpperCase() === 'SW');
+  if (!swEquips.length) return null;
+
+  // 같은 공장·라인의 SW 설비 우선, 없으면 전체 SW 설비에서 탐색
+  const preferred = swEquips.filter(e => (e.plant || '화성공장') === plant && (e.line || 'FEM') === line);
+  const pools = preferred.length ? [preferred, swEquips] : [swEquips];
+
+  const tNorm = norm(targetName);
+  const tBase = stripUnit(targetName);
+
+  for (const pool of pools) {
+    // 1) 공백 무시 정확 일치
+    let found = pool.find(e => norm(e.name) === tNorm);
+    if (found) return found;
+    // 2) 호기 번호 제거 후 일치 (예: "FEM 조립기 1호기" <-> "FEM 조립기")
+    found = pool.find(e => stripUnit(e.name) === tBase);
+    if (found) return found;
+    // 3) 핵심 키워드 매칭
+    if (tNorm.includes('쿨링')) found = pool.find(e => norm(e.name).includes('쿨링'));
+    else if (tNorm.includes('SCC')) found = pool.find(e => norm(e.name).includes('SCC'));
+    else if (tNorm.includes('조립기')) found = pool.find(e => norm(e.name).includes('FEM') && norm(e.name).includes('조립기'));
+    else if (tNorm.includes('조정기')) found = pool.find(e => norm(e.name).includes('조정기'));
+    else if (tNorm.includes('상차')) found = pool.find(e => norm(e.name).includes('상차'));
+    if (found) return found;
+  }
+  return null;
+}
+
 async function createDefaultEquipsForCar(carModel) {
   const fp = document.getElementById('filterPlant')?.value;
   const fl = document.getElementById('filterLine')?.value;
@@ -1505,19 +1537,25 @@ async function createDefaultEquipsForCar(carModel) {
     );
     if (exists) continue;
 
+    // ★ 현재 등록된 SW 설비가 있으면 해당 설비의 점검 항목·규격·판정기준을 그대로 복사
+    const swOrigin = findRegisteredSwTemplate(t.name, plant, line);
+    const sourceItems = (swOrigin && Array.isArray(swOrigin.items) && swOrigin.items.length)
+      ? swOrigin.items
+      : t.items;
+
     await persistEquipment({
       id: uid('eq'),
       name: t.name,
-      sheetName: t.sheetName,
-      type: t.type,
+      sheetName: swOrigin?.sheetName || t.sheetName,
+      type: swOrigin?.type || t.type,
       plant,
       line,
       carModel,
-      dept: '생산',
-      timing: '시업 시',
+      dept: swOrigin?.dept || '생산',
+      timing: swOrigin?.timing || '시업 시',
       photo: null,
       order: equipments.length + i,
-      items: t.items.map((it, idx) => ({
+      items: sourceItems.map((it, idx) => ({
         id: uid('it'),
         no: idx + 1,
         category: it.category || '',
@@ -1528,7 +1566,7 @@ async function createDefaultEquipsForCar(carModel) {
         min: it.min ?? null,
         max: it.max ?? null,
         unit: it.unit || '',
-        cycle: '1회/SHIFT',
+        cycle: it.cycle || '1회/SHIFT',
         pin: null
       })),
       updatedAt: new Date().toISOString()
