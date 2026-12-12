@@ -790,6 +790,15 @@
           <div id="scopeCarsList" class="space-y-1"></div>
         </div>
       </div>
+      <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-1">
+        <label class="flex items-center gap-2 text-xs font-extrabold text-indigo-900 cursor-pointer">
+          <input type="checkbox" id="autoCreateCarEquips" checked class="w-4 h-4 accent-indigo-600" />
+          차종 추가 시 기본 설비 5종 자동 생성
+        </label>
+        <p class="text-[11px] text-indigo-700 pl-6">
+          쿨링 서브조립기 · SCC서브조립기 · FEM 조립기 1호기 · FEM 조정기 · FEM 상차 (현재 선택된 공장·라인 기준, 전체일 경우 화성공장·FEM으로 등록)
+        </p>
+      </div>
       <div class="flex justify-end">
         <button onclick="closeModal('scopeModal')" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold">닫기</button>
       </div>
@@ -1430,6 +1439,105 @@ function renderScopeManagerLists() {
   renderList('cars', 'scopeCarsList');
 }
 
+function getDefaultCarEquipTemplates() {
+  return [
+    { name: '쿨링 서브조립기', sheetName: '쿨링서브', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '컴퓨터 정상 부팅될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: 'JIT 프로그램', spec: 'JIT 프로그램 정상 구동될 것', method: '작동확인', displayType: 'OX' },
+      { item: '프린터 작동상태', spec: '작업지시서 및 쿨링 라벨 글씨 깨짐, 잉크 번짐 없을 것', method: '인쇄확인', displayType: 'OX' },
+      { item: '퀵컨넥터 미체결시 F/P 작동여부', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'SCC서브조립기', sheetName: 'SCC', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '조립/검사기 프로그램 정상 부팅될 것', method: '작동시험', displayType: 'OX' },
+      { item: 'JIT 프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '스캐너', spec: '바코드 스캔 시 인식 될 것', method: '작동확인', displayType: 'OX' },
+      { item: '바코드 프린터 작동상태', spec: '글씨깨짐, 인쇄누락, 인쇄번짐 없을 것', method: '작동확인', displayType: 'OX' },
+      { item: '시스템툴 작동상태', spec: '시스템툴 구동상태 이상없을 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 조립기 1호기', sheetName: 'FEM 조립기', type: 'daily', items: [
+      { item: '스위치/실린더', spec: 'LH 누름스위치 작동 및 JIG 회전상태 정상 일 것', method: '작동시험', displayType: 'OX' },
+      { item: '스위치/모터', spec: 'FOOT 스위치 작동 및 JIG 틸팅 상태 정상 일 것', method: '작동시험', displayType: 'OX' },
+      { item: '스위치', spec: 'RH 누름스위치 작동될 것', method: '작동시험', displayType: 'OX' },
+      { item: '스캐너', spec: '스캐너 작동상태', method: '작동확인', displayType: 'OX' },
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: 'TOOL', spec: 'TOOL 정상 작동 될 것', method: '작동확인', displayType: 'OX' },
+      { item: '프로그램', spec: '프로그램 정상 작동 될 것', method: '모니터 확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 조정기', sheetName: '조정기', type: 'daily', items: [
+      { item: '에어압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'NUM', min: 0.4, max: 0.7, unit: 'Mpa' },
+      { item: '컴퓨터', spec: '컴퓨터 부팅될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '컨베이어 작동상태', spec: '체인롤러 파손 없을 것 / 이상소음 없을 것', method: '육안/청각', displayType: 'OX' },
+      { item: '감지센서 작동상태', spec: '마스터 확인 이상없을 것', method: '작동확인', displayType: 'OX' },
+      { item: '프로그램', spec: 'JIT 프로그램 구동될 것', method: '모니터 확인', displayType: 'OX' },
+      { item: '자동 TOOL 작동상태', spec: 'TOOL 정상 작동될 것', method: '작동확인', displayType: 'OX' }
+    ]},
+    { name: 'FEM 상차', sheetName: '상차', type: 'daily', items: [
+      { item: '베어링 상태', spec: '파손 및 이상소음 없을 것', method: '육안/청각', displayType: 'OX' },
+      { item: '구동모터 상태', spec: '이상소음 및 이상열 없을 것', method: '청각/촉각', displayType: 'OX' },
+      { item: '센서 작동상태', spec: '원활히 작동될 것', method: '육안', displayType: 'OX' },
+      { item: '센서 작동상태(차종감지)', spec: '스키드 파렛트 차종확인 감지 센서 작동 이상없을것', method: '육안/모니터확인', displayType: 'OX' },
+      { item: 'AIR 압력', spec: '0.4~0.7 Mpa', method: '육안(압력계)', displayType: 'OX' },
+      { item: '프로그램 작동상태', spec: '프로그램 정상적으로 작동될 것', method: '작동시험', displayType: 'OX' },
+      { item: '경고음 작동상태', spec: '서열불일치시 경고음 울릴 것', method: '청각', displayType: 'OX' },
+      { item: '스캐너 작동상태', spec: '바코드 스캔시 인식 될 것', method: '모니터 확인', displayType: 'OX' }
+    ]}
+  ];
+}
+
+async function createDefaultEquipsForCar(carModel) {
+  const fp = document.getElementById('filterPlant')?.value;
+  const fl = document.getElementById('filterLine')?.value;
+  const plant = (fp && fp !== 'ALL') ? fp : (appSettings.plants[0] || '화성공장');
+  const line = (fl && fl !== 'ALL') ? fl : (appSettings.lines.includes('FEM') ? 'FEM' : (appSettings.lines[0] || 'FEM'));
+
+  const templates = getDefaultCarEquipTemplates();
+  let createdCount = 0;
+
+  for (let i = 0; i < templates.length; i++) {
+    const t = templates[i];
+    const exists = equipments.some(e =>
+      e.name === t.name &&
+      (e.plant || '화성공장') === plant &&
+      (e.line || 'FEM') === line &&
+      (e.carModel || 'SW') === carModel
+    );
+    if (exists) continue;
+
+    await persistEquipment({
+      id: uid('eq'),
+      name: t.name,
+      sheetName: t.sheetName,
+      type: t.type,
+      plant,
+      line,
+      carModel,
+      dept: '생산',
+      timing: '시업 시',
+      photo: null,
+      order: equipments.length + i,
+      items: t.items.map((it, idx) => ({
+        id: uid('it'),
+        no: idx + 1,
+        category: it.category || '',
+        item: it.item,
+        spec: it.spec,
+        method: it.method || '',
+        displayType: it.displayType || 'OX',
+        min: it.min ?? null,
+        max: it.max ?? null,
+        unit: it.unit || '',
+        cycle: '1회/SHIFT',
+        pin: null
+      })),
+      updatedAt: new Date().toISOString()
+    });
+    createdCount++;
+  }
+  return createdCount;
+}
+
 async function addScopeOption(key, inputId) {
   const val = document.getElementById(inputId).value.trim();
   if (!val) return;
@@ -1438,7 +1546,14 @@ async function addScopeOption(key, inputId) {
     await persistSettings();
     populateScopeDropdowns();
     renderScopeManagerLists();
-    showToast(`✓ "${val}" 항목이 추가되었습니다.`);
+
+    if (key === 'cars' && document.getElementById('autoCreateCarEquips')?.checked) {
+      const cnt = await createDefaultEquipsForCar(val);
+      renderAll();
+      showToast(`✓ "${val}" 차종과 기본 설비 ${cnt}종이 자동 추가되었습니다.`);
+    } else {
+      showToast(`✓ "${val}" 항목이 추가되었습니다.`);
+    }
   }
   document.getElementById(inputId).value = '';
 }
