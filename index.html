@@ -665,18 +665,93 @@
         <h3 class="font-extrabold text-base text-slate-900">☁️ 다중 기기(폰/PC) 실시간 공유 설정</h3>
         <button onclick="closeModal('syncModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
       </div>
+
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 space-y-1">
-        <p class="font-bold">💡 여러 대의 폰과 PC에서 실시간 공유하려면 Firebase Firestore를 연결하세요.</p>
-        <p>1. Firebase 콘솔의 <code class="bg-blue-100 px-1 rounded">firebaseConfig</code> 객체 전체를 복사해 아래에 붙여넣으세요.</p>
-        <p>2. 전 현장 폰에서 설정 없이 바로 열리게 하려면 <code class="bg-blue-100 px-1 rounded">index.html</code> 상단의 <code class="bg-blue-100 px-1 rounded">DEFAULT_FIREBASE_CONFIG</code>에 붙여넣어 배포하세요.</p>
+        <p class="font-bold">💡 코드 수정 없이 여기서 바로 Firebase를 연결하고 팀원들과 공유할 수 있습니다.</p>
+        <p>1. 아래에 Firebase 설정값을 입력해 연결하세요.</p>
+        <p>2. 연결 후 생성되는 <strong>[팀원 공유 링크 / QR]</strong>을 보내거나, <strong>[배포용 index.html 저장]</strong>으로 GitHub/Vercel에 올리면 팀원들은 별도 입력 없이 바로 공유됩니다.</p>
       </div>
-      <textarea id="firebaseConfigInput" rows="7" placeholder='{"apiKey":"...", "projectId":"...", ...}' class="w-full font-mono text-xs border border-slate-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+
+      <!-- 입력 방식 전환 탭 -->
+      <div class="flex border-b border-slate-200">
+        <button type="button" onclick="switchSyncInputMode('fields')" id="syncTab-fields" class="flex-1 py-2 text-xs font-extrabold border-b-2 border-blue-600 text-blue-700">
+          1️⃣ 항목별 간편 입력
+        </button>
+        <button type="button" onclick="switchSyncInputMode('code')" id="syncTab-code" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          2️⃣ 코드 통째로 붙여넣기
+        </button>
+      </div>
+
+      <!-- 방식 1: 항목별 입력 -->
+      <div id="syncPanel-fields" class="space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">apiKey <span class="text-red-500">*</span></label>
+            <input type="text" id="fbFieldApiKey" placeholder="AIzaSy..." class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">projectId <span class="text-red-500">*</span></label>
+            <input type="text" id="fbFieldProjectId" placeholder="my-checksheet-app" class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">authDomain (미입력 시 자동)</label>
+            <input type="text" id="fbFieldAuthDomain" placeholder="projectId.firebaseapp.com" class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">appId (선택)</label>
+            <input type="text" id="fbFieldAppId" placeholder="1:123456:web:..." class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">storageBucket (선택)</label>
+            <input type="text" id="fbFieldStorageBucket" placeholder="projectId.appspot.com" class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">messagingSenderId (선택)</label>
+            <input type="text" id="fbFieldSenderId" placeholder="1234567890" class="w-full font-mono text-xs border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 방식 2: 코드 붙여넣기 -->
+      <div id="syncPanel-code" class="hidden space-y-1.5">
+        <p class="text-[11px] text-slate-500">Firebase 콘솔의 <code class="bg-slate-100 px-1 rounded">const firebaseConfig = { ... };</code> 전체를 그대로 붙여넣어도 자동 인식됩니다.</p>
+        <textarea id="firebaseConfigInput" rows="6" placeholder='{"apiKey":"...", "projectId":"...", ...}' class="w-full font-mono text-xs border border-slate-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+
       <div class="flex flex-wrap gap-2 justify-between items-center pt-1">
         <div class="flex gap-2">
           <button onclick="disconnectFirebase()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">로컬 모드</button>
           <button onclick="pushLocalToCloud()" id="pushCloudBtn" class="hidden px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold">로컬→클라우드 업로드</button>
         </div>
-        <button onclick="connectFirebaseFromInput()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">연결 및 저장</button>
+        <button onclick="connectFirebaseFromModal()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow">연결 및 저장</button>
+      </div>
+
+      <!-- ★ 연결 완료 시 표시되는 팀원 공유 패널 -->
+      <div id="teamShareBox" class="hidden border-t border-slate-200 pt-4 space-y-3">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+          <div>
+            <p class="text-xs font-extrabold text-emerald-900">👥 팀원 바로 연결 · 공유 도구</p>
+            <p class="text-[11px] text-emerald-800 mt-0.5">아래 링크나 QR로 접속한 팀원은 Firebase 설정을 입력할 필요 없이 자동으로 실시간 공유 모드에 연결됩니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyTeamShareLink()" class="flex-1 min-w-[120px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">
+              🔗 팀원 공유 링크 복사
+            </button>
+            <button type="button" onclick="toggleTeamShareQr()" class="flex-1 min-w-[120px] px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold shadow-sm">
+              📱 공유 QR코드 보기
+            </button>
+          </div>
+          <div id="teamShareQrArea" class="hidden flex flex-col items-center gap-2 bg-white border border-emerald-200 rounded-xl p-3">
+            <div id="teamShareQrBox" class="p-2 bg-white"></div>
+            <p class="text-[11px] font-bold text-slate-600">팀원 폰 카메라로 스캔하면 즉시 실시간 공유 연결</p>
+          </div>
+          <div class="pt-1 border-t border-emerald-200/80 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-emerald-900 font-semibold">GitHub/Vercel 배포용 파일이 필요하신가요?</span>
+            <button type="button" onclick="exportConfiguredIndexHtml()" class="shrink-0 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold">
+              💾 배포용 index.html 저장
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1128,6 +1203,8 @@ const DEFAULT_FIREBASE_CONFIG = null;
 // =========================================================================
 let db = null;
 let isCloud = false;
+let activeFirebaseConfig = null;
+let syncInputMode = 'fields';
 let unsubEquips = null;
 let unsubRecords = null;
 
@@ -1188,9 +1265,23 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('dashShift').value = '2조';
   }
 
-  // URL 파라미터 (QR 직행용)
+  // URL 파라미터 (QR 직행 + 팀원 자동연결 ?fb= 지원)
   const params = new URLSearchParams(window.location.search);
   if (params.get('eq')) pendingQrEquipId = params.get('eq');
+  let autoConnectedFromLink = false;
+  if (params.get('fb')) {
+    const sharedCfg = decodeFirebaseConfigParam(params.get('fb'));
+    if (sharedCfg && sharedCfg.apiKey && sharedCfg.projectId) {
+      localStorage.setItem('cs_firebase_config', JSON.stringify(sharedCfg, null, 2));
+      autoConnectedFromLink = true;
+      // 주소창에서 민감/긴 파라미터 제거
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('fb');
+        window.history.replaceState({}, '', cleanUrl.toString());
+      } catch (e) {}
+    }
+  }
 
   // 전자서명 캔버스 바인딩
   initSignaturePad('workerSigCanvas', () => { if (activeInspectEquipId) saveInspectDraft(false); });
@@ -1209,7 +1300,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   if (cfg && cfg.apiKey && cfg.projectId) {
-    initFirebase(cfg, false);
+    initFirebase(cfg, autoConnectedFromLink);
+    if (autoConnectedFromLink) showToast('☁️ 공유 링크로 실시간 동기화가 자동 연결되었습니다!');
   } else {
     updateSyncUI(false);
     renderAll();
@@ -1278,6 +1370,7 @@ function initFirebase(config, showSuccessToast = true) {
     const app = firebase.initializeApp(config);
     db = app.firestore();
     isCloud = true;
+    activeFirebaseConfig = config;
     updateSyncUI(true);
 
     db.collection('cs_settings').doc('main').onSnapshot(doc => {
@@ -1339,6 +1432,8 @@ function updateSyncUI(connected) {
   document.getElementById('syncDot').className = connected ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse' : 'w-2 h-2 rounded-full bg-amber-400';
   document.getElementById('syncLabel').textContent = connected ? '실시간 공유 중' : '로컬 모드';
   document.getElementById('pushCloudBtn').classList.toggle('hidden', !connected);
+  const shareBox = document.getElementById('teamShareBox');
+  if (shareBox) shareBox.classList.toggle('hidden', !connected);
 }
 
 async function persistEquipment(eq) {
@@ -1684,10 +1779,96 @@ function clearSignature(canvasId) {
 // =========================================================================
 // Sync & Teams 모달
 // =========================================================================
+function encodeFirebaseConfigParam(cfg) {
+  const compact = {
+    apiKey: cfg.apiKey,
+    projectId: cfg.projectId,
+    authDomain: cfg.authDomain || `${cfg.projectId}.firebaseapp.com`,
+    ...(cfg.storageBucket ? { storageBucket: cfg.storageBucket } : {}),
+    ...(cfg.messagingSenderId ? { messagingSenderId: cfg.messagingSenderId } : {}),
+    ...(cfg.appId ? { appId: cfg.appId } : {})
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeFirebaseConfigParam(str) {
+  try {
+    let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    return null;
+  }
+}
+
+function fillSyncFieldsFromConfig(cfg) {
+  if (!cfg) return;
+  document.getElementById('fbFieldApiKey').value = cfg.apiKey || '';
+  document.getElementById('fbFieldProjectId').value = cfg.projectId || '';
+  document.getElementById('fbFieldAuthDomain').value = cfg.authDomain || '';
+  document.getElementById('fbFieldAppId').value = cfg.appId || '';
+  document.getElementById('fbFieldStorageBucket').value = cfg.storageBucket || '';
+  document.getElementById('fbFieldSenderId').value = cfg.messagingSenderId || '';
+}
+
+function readSyncConfigFromFields() {
+  const apiKey = document.getElementById('fbFieldApiKey').value.trim();
+  const projectId = document.getElementById('fbFieldProjectId').value.trim();
+  const authDomain = document.getElementById('fbFieldAuthDomain').value.trim() || (projectId ? `${projectId}.firebaseapp.com` : '');
+  const appId = document.getElementById('fbFieldAppId').value.trim();
+  const storageBucket = document.getElementById('fbFieldStorageBucket').value.trim() || (projectId ? `${projectId}.appspot.com` : '');
+  const messagingSenderId = document.getElementById('fbFieldSenderId').value.trim();
+  const cfg = { apiKey, authDomain, projectId, storageBucket };
+  if (messagingSenderId) cfg.messagingSenderId = messagingSenderId;
+  if (appId) cfg.appId = appId;
+  return cfg;
+}
+
+function switchSyncInputMode(mode) {
+  // 전환 전 입력값 상호 동기화
+  if (mode === 'code' && syncInputMode === 'fields') {
+    const cfg = readSyncConfigFromFields();
+    if (cfg.apiKey || cfg.projectId) {
+      document.getElementById('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
+    }
+  } else if (mode === 'fields' && syncInputMode === 'code') {
+    const raw = document.getElementById('firebaseConfigInput').value.trim();
+    if (raw) {
+      try { fillSyncFieldsFromConfig(parseFirebaseConfigText(raw)); } catch (e) {}
+    }
+  }
+
+  syncInputMode = mode;
+  ['fields', 'code'].forEach(m => {
+    document.getElementById(`syncPanel-${m}`).classList.toggle('hidden', m !== mode);
+    const btn = document.getElementById(`syncTab-${m}`);
+    btn.className = m === mode
+      ? 'flex-1 py-2 text-xs font-extrabold border-b-2 border-blue-600 text-blue-700'
+      : 'flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+  });
+}
+
 function openSyncModal() {
-  const saved = localStorage.getItem('cs_firebase_config');
-  if (saved) document.getElementById('firebaseConfigInput').value = saved;
-  else if (DEFAULT_FIREBASE_CONFIG) document.getElementById('firebaseConfigInput').value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+  let cfg = activeFirebaseConfig || DEFAULT_FIREBASE_CONFIG;
+  if (!cfg) {
+    try {
+      const saved = localStorage.getItem('cs_firebase_config');
+      if (saved) cfg = JSON.parse(saved);
+    } catch (e) {}
+  }
+  if (cfg) {
+    fillSyncFieldsFromConfig(cfg);
+    document.getElementById('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
+  }
+  document.getElementById('teamShareQrArea').classList.add('hidden');
+  document.getElementById('teamShareBox').classList.toggle('hidden', !isCloud);
+  switchSyncInputMode(syncInputMode);
   document.getElementById('syncModal').classList.remove('hidden');
 }
 
@@ -1706,24 +1887,110 @@ function parseFirebaseConfigText(raw) {
   throw new Error('올바른 Firebase Config 형식이 아닙니다.');
 }
 
-function connectFirebaseFromInput() {
-  const raw = document.getElementById('firebaseConfigInput').value;
-  if (!raw.trim()) return;
+function connectFirebaseFromModal() {
   try {
-    const cfg = parseFirebaseConfigText(raw);
-    if (!cfg.apiKey || !cfg.projectId) throw new Error('apiKey와 projectId가 필요합니다.');
+    let cfg = null;
+    if (syncInputMode === 'fields') {
+      cfg = readSyncConfigFromFields();
+    } else {
+      const raw = document.getElementById('firebaseConfigInput').value;
+      if (!raw.trim()) { alert('Firebase 설정 코드를 붙여넣으세요.'); return; }
+      cfg = parseFirebaseConfigText(raw);
+    }
+    if (!cfg.apiKey || !cfg.projectId) {
+      alert('필수 항목인 apiKey와 projectId를 입력해주세요.');
+      return;
+    }
+    if (!cfg.authDomain) cfg.authDomain = `${cfg.projectId}.firebaseapp.com`;
     localStorage.setItem('cs_firebase_config', JSON.stringify(cfg, null, 2));
+    fillSyncFieldsFromConfig(cfg);
+    document.getElementById('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
     initFirebase(cfg, true);
-    closeModal('syncModal');
   } catch (e) {
     alert('설정 파싱 오류: ' + e.message);
   }
 }
 
+function getTeamShareUrl() {
+  const base = window.location.href.split('?')[0].split('#')[0];
+  if (!activeFirebaseConfig) return base;
+  if (DEFAULT_FIREBASE_CONFIG) return base;
+  return `${base}?fb=${encodeFirebaseConfigParam(activeFirebaseConfig)}`;
+}
+
+async function copyTeamShareLink() {
+  if (!activeFirebaseConfig) { alert('먼저 Firebase를 연결해주세요.'); return; }
+  const url = getTeamShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('🔗 팀원 공유 링크가 복사되었습니다! 카톡/Teams에 붙여넣어 공유하세요.');
+  } catch (e) {
+    prompt('아래 팀원 공유 링크를 복사해서 전달하세요:', url);
+  }
+}
+
+function toggleTeamShareQr() {
+  if (!activeFirebaseConfig) { alert('먼저 Firebase를 연결해주세요.'); return; }
+  const area = document.getElementById('teamShareQrArea');
+  const willShow = area.classList.contains('hidden');
+  area.classList.toggle('hidden', !willShow);
+  if (willShow) {
+    const box = document.getElementById('teamShareQrBox');
+    box.innerHTML = '';
+    const url = getTeamShareUrl();
+    new QRCode(box, {
+      text: url,
+      width: 180,
+      height: 180,
+      correctLevel: url.length > 120 ? QRCode.CorrectLevel.L : QRCode.CorrectLevel.M
+    });
+  }
+}
+
+async function exportConfiguredIndexHtml() {
+  if (!activeFirebaseConfig) { alert('먼저 Firebase를 연결해주세요.'); return; }
+  const cfgLiteral = JSON.stringify(activeFirebaseConfig, null, 2);
+  let sourceHtml = '';
+
+  // 웹 배포 환경(http/https)에서는 깨끗한 원본 index.html 소스를 그대로 가져옴
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      const res = await fetch(window.location.href.split('?')[0].split('#')[0], { cache: 'no-store' });
+      if (res.ok) sourceHtml = await res.text();
+    } catch (e) {}
+  }
+
+  // 로컬(file://) 등 fetch 불가 시 DOM 복제 후 열려있는 모달/동적 영역 초기화
+  if (!sourceHtml || !sourceHtml.includes('DEFAULT_FIREBASE_CONFIG')) {
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('#syncModal,#approveModal,#actionModal,#scopeModal,#teamsModal,#qrModal,#excelPreviewModal,#imageModal,#retroModal,#cloneEquipModal,#toast').forEach(el => el.classList.add('hidden'));
+    ['equipGrid', 'dashEquipGrid', 'dashMonthlyMatrix', 'historyList', 'adminEquipList'].forEach(id => {
+      const el = clone.querySelector('#' + id);
+      if (el) el.innerHTML = '';
+    });
+    sourceHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
+  }
+
+  const replaced = sourceHtml.replace(
+    /const DEFAULT_FIREBASE_CONFIG = [\s\S]*?;/,
+    `const DEFAULT_FIREBASE_CONFIG = ${cfgLiteral};`
+  );
+
+  const blob = new Blob([replaced], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'index.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  showToast('💾 Firebase가 내장된 배포용 index.html이 저장되었습니다!');
+}
+
 function disconnectFirebase() {
   if (unsubEquips) unsubEquips();
   if (unsubRecords) unsubRecords();
-  db = null; isCloud = false;
+  db = null; isCloud = false; activeFirebaseConfig = null;
   localStorage.removeItem('cs_firebase_config');
   updateSyncUI(false);
   loadLocalData();
@@ -3640,6 +3907,9 @@ function exportMonthlyExcel() {
 // =========================================================================
 function getEquipQrUrl(eqId) {
   const base = window.location.href.split('?')[0].split('#')[0];
+  if (!DEFAULT_FIREBASE_CONFIG && activeFirebaseConfig) {
+    return `${base}?eq=${encodeURIComponent(eqId)}&fb=${encodeFirebaseConfigParam(activeFirebaseConfig)}`;
+  }
   return `${base}?eq=${encodeURIComponent(eqId)}`;
 }
 
@@ -3673,7 +3943,7 @@ function renderQrModal(eqList, title) {
       const el = document.getElementById(`qr_box_${eq.id}`);
       if (el) {
         el.innerHTML = '';
-        new QRCode(el, { text: getEquipQrUrl(eq.id), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M });
+        const qrUrl = getEquipQrUrl(eq.id); new QRCode(el, { text: qrUrl, width: 150, height: 150, correctLevel: qrUrl.length > 120 ? QRCode.CorrectLevel.L : QRCode.CorrectLevel.M });
       }
     });
   }, 50);
